@@ -1,0 +1,47 @@
+import { Router } from 'express';
+import { z } from 'zod';
+import { validate } from '../../middleware/validate.js';
+import { TEAMS } from '../../domain/teams.js';
+import { createRole, getRole, listRoles, streamFirstDraft } from './roles.service.js';
+
+export const rolesRouter = Router();
+const idParam = z.object({ id: z.string().uuid() });
+
+const createSchema = z.object({
+  title: z.string().trim().min(2).max(120),
+  team: z.enum(TEAMS, { message: 'Choose one of the teams in the list.' }),
+  level: z.enum(['Junior', 'Mid', 'Senior', 'Lead']),
+  location: z.string().trim().min(1).max(120),
+  mustHaves: z.string().trim().min(2).max(1000),
+});
+
+rolesRouter.get('/', async (_req, res) => res.json({ roles: await listRoles() }));
+rolesRouter.post('/', validate({ body: createSchema }), async (req, res) => res.status(201).json(await createRole(req.user, req.body)));
+rolesRouter.get('/:id', validate({ params: idParam }), async (req, res) => res.json({ role: await getRole(req.params.id) }));
+
+/**
+ * Writes the first job description draft and streams it as server-sent events:
+ * { type: 'partial', partial } as it is written, { type: 'status', message }, then { type: 'done' }
+ * (or { type: 'busy' } if it is already being written, or { type: 'error', message }).
+ */
+rolesRouter.post('/:id/jd/generate', validate({ params: idParam }), async (req, res) => {
+  res.writeHead(200, { 'Content-Type': 'text/event-stream', 'Cache-Control': 'no-cache, no-transform', Connection: 'keep-alive', 'X-Accel-Buffering': 'no' });
+  const send = (evt) => { if (!res.writableEnded && !res.destroyed) res.write(`data: ${JSON.stringify(evt)}\n\n`); };
+  let last = 0;
+  let pending = null;
+  const flush = () => { if (pending) { send(pending); pending = null; last = Date.now(); } };
+  const emit = (evt) => {
+    if (evt.type !== 'partial') { flush(); send(evt); return; }
+    pending = evt;
+    if (Date.now() - last > 120) flush(); // at most about 8 updates a second
+  };
+  try {
+    const r = await streamFirstDraft(req.user, req.params.id, emit);
+    flush();
+    send(r.busy ? { type: 'busy' } : { type: 'done', questions: r.questions });
+  } catch (err) {
+    send({ type: 'error', message: err.message || 'Something went wrong while writing the job description.' });
+  } finally {
+    res.end();
+  }
+});
