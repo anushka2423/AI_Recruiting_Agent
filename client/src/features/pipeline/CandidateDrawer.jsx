@@ -69,8 +69,8 @@ function NextPanel({ app, criteria, paused, onBook, onClose }) {
       return <Box title="Your next step"><Note>Read the resume, then decide.</Note>
         <div className="row"><button className="btn accent" disabled={busy} onClick={() => move('shortlisted', `${name} shortlisted.`)}>{busy ? 'Working…' : 'Shortlist'}</button><button className="btn danger" disabled={busy} onClick={() => decline()}>Decline</button></div></Box>;
     case 'shortlisted':
-      return <Box title="Your next step"><Note>Arrange the interview with your team, then record it here.</Note>
-        <div className="row"><button className="btn accent" disabled={paused} onClick={() => onBook(1)}><Icon name="cal" /> Record first interview</button><button className="btn danger" disabled={busy} onClick={() => decline()}>Decline</button></div></Box>;
+      return <Box title="Your next step"><Note>Schedule the first interview.</Note>
+        <div className="row"><button className="btn accent" disabled={paused} onClick={() => onBook(1)}><Icon name="cal" /> Schedule first interview</button><button className="btn danger" disabled={busy} onClick={() => decline()}>Decline</button></div></Box>;
     case 'round1_scheduled': {
       const iv = interview(1);
       return iv ? <FeedbackForm interview={iv} criteria={criteria} onDone={onClose} /> : null;
@@ -94,8 +94,8 @@ function NextPanel({ app, criteria, paused, onBook, onClose }) {
       );
     }
     case 'advanced':
-      return <Box title="Your next step"><Note>Arrange the second interview, then record it here.</Note>
-        <button className="btn accent" disabled={paused} onClick={() => onBook(2)}><Icon name="cal" /> Record second interview</button></Box>;
+      return <Box title="Your next step"><Note>Schedule the second interview.</Note>
+        <button className="btn accent" disabled={paused} onClick={() => onBook(2)}><Icon name="cal" /> Schedule second interview</button></Box>;
     case 'round2_scheduled': {
       const iv = interview(2);
       return <Box title="Your decision">{iv && <Note>Second interview with {iv.interviewer} · {slotLabel(iv.scheduled_at)}.</Note>}

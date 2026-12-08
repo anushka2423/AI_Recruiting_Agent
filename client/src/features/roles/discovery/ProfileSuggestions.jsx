@@ -57,8 +57,13 @@ export function ProfileSuggestions({ role }) {
   if (q.isLoading) return <div className="card">{head(null)}<Working>Loading…</Working></div>;
   if (q.isError) return <div className="card">{head(null)}<div className="err" role="alert">{q.error.message}</div></div>;
 
-  const again = approved && info.ready && !busy && info.searches.length > 0
-    ? <button className="btn sm" onClick={search}>Find more</button>
+  const again = approved && info.ready && info.searches.length > 0
+    ? (
+      <span className="row" style={{ gap: 8 }}>
+        {busy && <span className="spin" role="status" aria-label="Searching" />}
+        <button className="btn sm" disabled={busy} onClick={search}>{busy ? 'Searching…' : 'Find more'}</button>
+      </span>
+    )
     : null;
 
   return (

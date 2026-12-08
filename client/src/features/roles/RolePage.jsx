@@ -5,13 +5,14 @@ import { PageHead } from '../../components/layout/PageHead';
 import { Gate } from '../../components/ui/Gate';
 import { Icon } from '../../components/ui/Icon';
 import { QueryState } from '../../components/ui/Working';
-import { roleStage, STAGE4 } from '../../lib/constants';
+import { roleStage, SELECTED_STATES, STAGE4 } from '../../lib/constants';
 import { timeAgo } from '../../lib/format';
 import { BookInterviewModal } from '../pipeline/BookInterviewModal';
 import { CandidateDrawer } from '../pipeline/CandidateDrawer';
 import { KanbanBoard } from '../pipeline/KanbanBoard';
 import { JdPanel } from './jd/JdPanel';
 import { ProfileSuggestions } from './discovery/ProfileSuggestions';
+import { SelectedTab } from './SelectedTab';
 import { ResumesTab } from './ResumesTab';
 
 function ProgressTrack({ stage, onGo }) {
@@ -62,10 +63,12 @@ export function RolePage() {
   return (
     <QueryState query={roleQ}>
       {(role) => {
-        const apps = appsQ.data || [];
+        const all = appsQ.data || [];
+        const selected = all.filter((a) => SELECTED_STATES.includes(a.state));
+        const apps = all.filter((a) => !SELECTED_STATES.includes(a.state)); // the board
         const needs = role.pendingApprovals.length + (role.applicationCounts.round1_done || 0);
         const stage = roleStage({ ...role, jdApproved: role.versions.some((v) => v.status === 'approved') });
-        const tabs = [['cands', `Candidates (${apps.length})`], ['jd', 'Job description'], ['resumes', 'Add resumes']];
+        const tabs = [['cands', `Candidates (${apps.length})`], ['jd', 'Job description'], ['resumes', 'Add resumes'], ['selected', `Selected (${selected.length})`]];
         return (
           <>
             <div className="flowtop"><Link className="btn sm" to="/roles"><Icon name="back" /> All roles</Link></div>
@@ -84,7 +87,8 @@ export function RolePage() {
             <div style={{ marginTop: 20 }}>
               {tab === 'cands' && <KanbanBoard applications={apps} onOpen={open} onBook={(app, round) => setBook({ app, round })} onAddResumes={() => setTab('resumes')} />}
               {tab === 'jd' && <JdTab role={role} />}
-              {tab === 'resumes' && <ResumesTab role={role} applications={apps} onDone={() => setTab('cands')} />}
+              {tab === 'selected' && <SelectedTab applications={selected} onOpen={open} />}
+              {tab === 'resumes' && <ResumesTab role={role} applications={all} onDone={() => setTab('cands')} />}
             </div>
             {openId && <CandidateDrawer applicationId={openId} onClose={close} />}
             {book && <BookInterviewModal application={book.app} round={book.round} onClose={() => setBook(null)} />}

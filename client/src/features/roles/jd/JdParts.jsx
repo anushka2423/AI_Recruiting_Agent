@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Icon } from '../../../components/ui/Icon';
 import { useToast } from '../../../components/ui/Toast';
 import { splitLines } from '../../../lib/format';
+import { useBusy } from '../../../lib/useBusy';
 import { downloadJd } from './exportJd';
 
 const strs = (v) => (Array.isArray(v) ? v.filter((x) => typeof x === 'string' && x) : []);
@@ -69,7 +70,13 @@ export function DownloadButtons({ role, version }) {
 }
 
 /** Edit the wording of a version that is waiting for approval. */
-export function JdEditor({ version, onSave, onCancel, busy }) {
+const Field = ({ label, value, set, rows = 4 }) => (
+  <label className="f">{label}<textarea className="in" rows={rows} value={value} onChange={(e) => set(e.target.value)} /></label>
+);
+const Line = ({ label, value, set }) => <label className="f">{label}<input className="in" value={value} onChange={(e) => set(e.target.value)} /></label>;
+
+export function JdEditor({ version, onSave, onCancel }) {
+  const [saving, guard] = useBusy();
   const b = version.body;
   const m = b.mindset || {};
   const j = (a) => (Array.isArray(a) ? a.join('\n') : '');
@@ -83,17 +90,13 @@ export function JdEditor({ version, onSave, onCancel, busy }) {
   const [mIntro, setMIntro] = useState(m.intro || '');
   const [mPoints, setMPoints] = useState(j(m.points));
   const [mClosing, setMClosing] = useState(j(m.closing));
-  const save = () => onSave({
+  const save = () => guard(() => onSave({
     headline: headline.trim(), tagline: tagline.trim(), introTitle: introTitle.trim(), intro: splitLines(intro),
     responsibilities: splitLines(resp), mustHaves: splitLines(must), goodToHave: splitLines(goodTo),
     mindset: { intro: mIntro.trim(), points: splitLines(mPoints), closing: splitLines(mClosing) },
-  });
-  const Field = ({ label, value, set, rows = 4 }) => (
-    <label className="f">{label}<textarea className="in" rows={rows} value={value} onChange={(e) => set(e.target.value)} /></label>
-  );
-  const Line = ({ label, value, set }) => <label className="f">{label}<input className="in" value={value} onChange={(e) => set(e.target.value)} /></label>;
+  }));
   return (
-    <div className="stack">
+    <fieldset className="stack" disabled={saving} aria-busy={saving} style={{ border: 0, padding: 0, margin: 0, minWidth: 0 }}>
       <Line label="Headline (job title and place)" value={headline} set={setHeadline} />
       <Line label="Second line (company, work mode)" value={tagline} set={setTagline} />
       <Line label="Heading above the introduction" value={introTitle} set={setIntroTitle} />
@@ -106,8 +109,8 @@ export function JdEditor({ version, onSave, onCancel, busy }) {
       <Field label="Mindset: closing lines (one per line)" value={mClosing} set={setMClosing} rows={3} />
       <div className="row" style={{ justifyContent: 'flex-end' }}>
         <button className="btn" onClick={onCancel}>Cancel</button>
-        <button className="btn primary" disabled={busy || !headline.trim() || !splitLines(intro).length} onClick={save}>Save changes</button>
+        <button className="btn primary" disabled={!headline.trim() || !splitLines(intro).length} onClick={save}>{saving ? 'Saving…' : 'Save changes'}</button>
       </div>
-    </div>
+    </fieldset>
   );
 }

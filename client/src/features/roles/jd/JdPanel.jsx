@@ -41,14 +41,14 @@ export function JdPanel({ role, wizard = false, onApproved }) {
 
       {pending && !approved && (
         <Gate title="Needs your approval · Job description" sub="Nothing goes live until you approve. Every approved version is kept.">
-          {<button className="btn" onClick={() => setEditing(true)}>Edit wording</button>}
+          {<button className="btn" disabled={approving} onClick={() => setEditing(true)}>Edit wording</button>}
           {<button className="btn accent" disabled={paused || approving} onClick={approve}>{approving ? 'Approving…' : 'Approve job description'}</button>}
         </Gate>
       )}
       {pending && approved && (
         <Gate title={`New version waiting · version ${pending.version}`} sub="The current version stays live until you approve this one.">
-          {<button className="btn" onClick={() => run(() => api.approvals.reject(approval.id), 'Kept the current version.')}>Keep current version</button>}
-          {<button className="btn" onClick={() => setEditing(true)}>Edit wording</button>}
+          {<button className="btn" disabled={approving} onClick={() => run(() => api.approvals.reject(approval.id), 'Kept the current version.')}>Keep current version</button>}
+          {<button className="btn" disabled={approving} onClick={() => setEditing(true)}>Edit wording</button>}
           {<button className="btn accent" disabled={paused || approving} onClick={approve}>{approving ? 'Approving…' : 'Approve new version'}</button>}
         </Gate>
       )}

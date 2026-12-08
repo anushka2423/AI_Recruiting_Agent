@@ -28,7 +28,7 @@ export const KANBAN = [
   { key: 'applied', title: 'Applied', sub: 'Decide who to shortlist', dot: 'var(--ink-4)', states: ['applied', 'screened_out'], hint: 'Drop to move back to Applied' },
   { key: 'shortlisted', title: 'Shortlisted', sub: 'Ready to book', dot: 'var(--accent)', states: ['shortlisted'], hint: 'Drop to shortlist' },
   { key: 'interview', title: 'First interview', sub: 'Interviews and feedback', dot: 'var(--ink)', states: ['round1_scheduled', 'round1_done'], hint: 'Drop to book a first interview' },
-  { key: 'ahead', title: 'Moved ahead', sub: 'Second interview and offer', dot: 'var(--ok)', states: ['advanced', 'round2_scheduled', 'handed_to_humans'], hint: 'Needs interview feedback and your approval' },
+  { key: 'second', title: 'Second round', sub: 'Schedule and hold the second interview', dot: 'var(--ok)', states: ['advanced', 'round2_scheduled'], hint: 'Needs interview feedback and your approval' },
   { key: 'closed', title: 'Closed', sub: 'Declined', dot: 'var(--bad)', states: ['rejected'], hint: 'Drop to decline (the email waits for your approval)' },
 ];
 
@@ -48,6 +48,9 @@ export function roleStage(role) {
 }
 
 /** Teams (ventures) of the group, from pragyaa.io/about. Keep in step with server/src/domain/teams.js. */
+/** People who reached the offer stage leave the board and appear in the role's Selected tab. */
+export const SELECTED_STATES = ['handed_to_humans'];
+
 export const TEAMS = ['Consulting', 'LegalGraph AI', 'allNeurons AI', 'AI Education', 'AI Community', 'AI Evaluation'];
 
 /** Who can be picked as the interviewer for each round. */

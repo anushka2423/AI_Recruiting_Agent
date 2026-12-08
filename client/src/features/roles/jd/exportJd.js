@@ -23,7 +23,7 @@ export function jdFile(role, version) {
   const has = (v) => (Array.isArray(v) ? v.length : !!v);
   return {
     title: b.headline || role.title,
-    meta: `${b.tagline ? `${b.tagline} · ` : ''}${role.team} · ${role.level} · Version ${version.version}`,
+    meta: `${b.tagline ? `${b.tagline} · ` : ''}${role.team} · ${role.level}`,
     // "What We Look For" has no content of its own: keep it when a list under it will show.
     rows: rows.filter(([h, v]) => has(v) || (h === 'What We Look For' && (has(b.mustHaves) || has(b.goodToHave)))),
   };

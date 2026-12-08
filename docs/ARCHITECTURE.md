@@ -46,7 +46,7 @@ client/src/
   main.jsx, App.jsx         providers and routes
   api/                      client.js (fetch), endpoints.js (all calls), hooks.js (TanStack Query)
   components/ui/            Icon, Gate, Modal, Chip, Toast, loading/empty states
-  components/layout/        AppShell (header, pause switch, banner), PageHead
+  components/layout/        AppShell (header, banner), PageHead
   features/<feature>/       home, roles (+jd, wizard), pipeline (board, drawer, modals), approvals,
                             candidates, interviews, history, workflow
   lib/                      constants (state labels, kanban columns), format helpers

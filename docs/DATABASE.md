@@ -34,7 +34,7 @@ audit_events (references roles loosely)     app_settings (key/value)
 | `messages` | Drafts of messages to candidates | `application_id, kind, subject, body`, `status` (`draft`, `approved`, `sent`), `sent_at` (stays null in Phase 1) |
 | `approvals` | The approvals inbox | `type` (`jd`, `rejection_message`), `status`, links to role / application / jd version / message, `decided_at`, `note` |
 | `audit_events` | Append-only history of every change | `actor_type` (`human`, `agent`, `system`), `actor_label` ("Hiring team" in Phase 1), `action`, `reason`, `entity_type/id`, `role_id`, `details` |
-| `app_settings` | Global switches | `paused` (the "Pause all" switch) |
+| `app_settings` | Global switches | `paused` (the pause switch; the app no longer shows a button for it, so it stays off unless set here or through `PUT /api/settings/pause`) |
 
 ### JSON shapes
 

@@ -73,11 +73,11 @@ export function KanbanBoard({ applications, onOpen, onBook, onAddResumes }) {
     }
     if (col.key === 'interview') {
       if (state === 'shortlisted') { if (paused) toast('Everything is paused. Switch the pause off to continue.'); else onBook(app, 1); return; }
-      if (!inInterviews) { toast('Shortlist this candidate first, then record the interview.'); onOpen(app.id); }
+      if (!inInterviews) { toast('Shortlist this candidate first, then schedule the interview.'); onOpen(app.id); }
       return;
     }
-    if (col.key === 'ahead') {
-      toast('Moving ahead needs interview feedback and your approval. Opening the candidate.');
+    if (col.key === 'second') {
+      toast('The second round needs interview feedback and your approval. Opening the candidate.');
       onOpen(app.id);
     }
   }

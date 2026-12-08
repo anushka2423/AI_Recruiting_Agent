@@ -7,13 +7,12 @@ const STEPS = [
   { t: 'Review the job description', d: 'A first draft is written from your answers. Edit the wording, download it as a PDF or Word file if you want to share it, then approve it.', you: 'Edit and approve.', gate: 'Nothing goes live until you approve it.' },
   { t: 'Add resumes', d: 'Open the role under Roles and add resumes whenever you like, even after interviews have started. You can open any resume to read it.', you: 'Upload the resumes you receive.', gate: null, link: ['/roles', 'Go to roles'] },
   { t: 'Shortlist', d: 'Everyone stays visible on the board. Drag a card to Shortlisted, or open the candidate and choose Shortlist.', you: 'Decide who to shortlist.', gate: 'You choose who is shortlisted.' },
-  { t: 'First interview', d: 'Arrange the interview with your team and record it on the candidate. After the call, add the interviewer’s feedback and recommendation.', you: 'Record the interview and feedback.', gate: null, link: ['/interviews', 'See interviews'] },
+  { t: 'First interview', d: 'Schedule the interview on the candidate. After the call, add the interviewer’s feedback and recommendation.', you: 'Schedule the interview and add feedback.', gate: null, link: ['/interviews', 'See interviews'] },
   { t: 'Move ahead or decline', d: 'Decide after the interview. Moving ahead opens second interviews. Declining creates a kind, clear email draft that waits for your approval.', you: 'Make the call.', gate: 'You approve every decline email.', link: ['/approvals', 'Go to approvals'] },
-  { t: 'Second interview and offer', d: 'Record the second interview, then mark the person ready for an offer.', you: 'Decide and make the offer yourself.', gate: 'Offers are made by people only.' },
+  { t: 'Second interview and offer', d: 'Schedule the second interview, then mark the person ready for an offer. Selected people move to the Selected tab.', you: 'Decide and make the offer yourself.', gate: 'Offers are made by people only.' },
 ];
 const TIPS = [
   ['Everything waiting for you', 'Open Approvals. Anything that needs your OK is listed there.'],
-  ['Need to stop everything', 'Switch on Pause all at the top. Approvals and interview bookings are blocked until you switch it back.'],
   ['Changed your mind', 'Declined candidates can be reopened from their profile. Nothing is deleted by mistake.'],
   ['See what happened', 'History lists every change, who made it and why.'],
 ];

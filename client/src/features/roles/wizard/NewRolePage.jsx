@@ -71,8 +71,8 @@ export function NewRolePage() {
         <nav className="rail" aria-label="New role steps">
           <div className="stage-h">New role</div>
           {STEPS.map((s, i) => (
-            <button key={s.id} className={`step ${i === step ? 'cur' : i < step ? 'done' : ''}`} disabled={i > maxStep || (i === 0 && !!roleId)}
-              aria-current={i === step ? 'step' : undefined} onClick={() => i > 0 && go(i)}>
+            <button key={s.id} className={`step ${i === step ? 'cur' : i < step ? 'done' : ''}`} disabled={i > maxStep || i <= step}
+              aria-current={i === step ? 'step' : undefined} onClick={() => i > step && go(i)}>
               <span className="n">{i < step ? '✓' : i + 1}</span><span className="lab">{s.label}</span>
               {s.gate && <span className="tag" title="You approve this step" aria-label="You approve this step"><Icon name="lock" /></span>}
             </button>
