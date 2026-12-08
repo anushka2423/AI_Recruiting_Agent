@@ -92,3 +92,14 @@ npm run build          # production bundle in client/dist
 ## Deploying (outline)
 
 Add authentication first (Phase 1 has none). Then build the client (`npm run build`) and serve `client/dist` from any static host with an SPA fallback to `index.html`. Run the server with `npm start -w server` behind HTTPS, with `CLIENT_ORIGIN` set to the client's origin and `VITE_API_URL` set at build time to the API's origin.
+
+## Deploying on Vercel (services)
+
+`vercel.json` at the repo root defines two services in one Vercel project: `client` (the Vite app, served at `/`) and `server` (the Express API, served at `/api/*`; entry file `server/src/index.js`, which exports the app without listening). The two share one domain, so the browser calls `/api/...` on the same origin and `VITE_API_URL` stays empty. The services do not call each other, so there are no bindings.
+
+1. Import the GitHub repo in Vercel and leave the root directory as the repo root.
+2. Add the server's environment variables in the project settings (never in git): `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, `RESUME_BUCKET`, `ANTHROPIC_API_KEY`, `CLAUDE_MODEL`, `APIFY_TOKEN`, `COMPANY_NAME` and the optional discovery settings from `server/.env.example`.
+3. Run any new `supabase/migrations/*.sql` file in the Supabase SQL Editor before deploying code that needs it.
+4. There is no sign-in yet: turn on Deployment Protection (or another access control) so the deployed API is not open to the internet.
+
+Known limits on serverless: request bodies are capped at about 4.5 MB (resume uploads allow 10 MB), long requests (the job description stream, Apify searches of one to two minutes) are bound by the function's maximum duration, and the "search already running" lock is in server memory, so it only holds within one instance.
