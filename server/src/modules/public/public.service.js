@@ -8,12 +8,30 @@ import { checkAnswers, readQuestions } from '../../domain/questions.js';
 import { experienceText } from '../../domain/levels.js';
 
 const NOT_OPEN = () => notFound('This job');
+const CLOSED = () => new AppError(409, 'applications_closed', 'This role is closed and is no longer taking applications.');
 
 /** Only an open, un-paused role is public. Anything else looks the same as a role that does not exist. */
 async function openRole(roleId) {
-  const role = unwrap(await supabase().from('roles').select('id, title, team, level, location, status, paused, experience_min, experience_max, screening_questions').eq('id', roleId).maybeSingle());
+  const role = unwrap(await supabase().from('roles').select('id, title, team, level, location, status, paused, experience_min, experience_max, screening_questions, application_cap, applications_closed_at, intake_from').eq('id', roleId).maybeSingle());
   if (!role || role.status !== 'open' || role.paused) throw NOT_OPEN();
   return role;
+}
+
+/** How many applications count toward the cap in the current intake round. */
+export async function roundCount(roleId, intakeFrom) {
+  let q = supabase().from('applications').select('id', { count: 'exact', head: true }).eq('role_id', roleId);
+  if (intakeFrom) q = q.gte('created_at', intakeFrom);
+  const { count, error } = await q;
+  if (error) throw error;
+  return count ?? 0;
+}
+
+/** Marks the role closed once the round is full. Returns true if the role is (now) closed. */
+async function closeIfFull(role, intakeFrom = role.intake_from) {
+  if (role.applications_closed_at) return true;
+  if ((await roundCount(role.id, intakeFrom)) < role.application_cap) return false;
+  await supabase().from('roles').update({ applications_closed_at: new Date().toISOString() }).eq('id', role.id).is('applications_closed_at', null);
+  return true;
 }
 
 /** What a visitor may see: the role's basics and the approved job description. Nothing internal. */
@@ -23,6 +41,7 @@ export async function getPublicJob(roleId) {
   if (!jd) throw NOT_OPEN();
   const b = jd.body || {};
   return {
+    closed: await closeIfFull(role),
     id: role.id, title: role.title, branch: role.team, level: role.level, location: role.location,
     experience: experienceText(role.experience_min, role.experience_max),
     questions: readQuestions(role.screening_questions ?? []),
@@ -44,6 +63,7 @@ export const looksLikeResume = (buf) => SIGNATURES.some((s) => buf.length >= s.l
 
 export async function applyToJob(roleId, { fullName, email, phone, coverNote, answers, source }, file) {
   const role = await openRole(roleId);
+  if (await closeIfFull(role)) throw CLOSED();
   const stored = checkAnswers(role.screening_questions ?? [], answers);
   if (!looksLikeResume(file.buffer)) throw new AppError(400, 'bad_file_type', 'Please upload your resume as a PDF or Word file.');
   const sb = supabase();
@@ -68,6 +88,10 @@ export async function applyToJob(roleId, { fullName, email, phone, coverNote, an
   } catch (err) {
     if (candidateId) await sb.from('candidates').delete().eq('id', candidateId);
     throw err;
+  }
+  // That may have been the last place: close the role so the next visitor sees it is closed.
+  if (await closeIfFull(role)) {
+    await logEvent(null, { action: `${role.title} reached ${role.application_cap} applications and was closed to new applications`, reason: 'Application limit reached', entityType: 'role', entityId: roleId, roleId });
   }
   await logEvent(null, {
     action: `${fullName} applied for ${role.title} on the careers page${source === 'linkedin' ? ' (from LinkedIn)' : ''}`, reason: 'Candidate applied', entityType: 'application',

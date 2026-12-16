@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { supabase } from '../../lib/supabase.js';
 import { notFound, unwrap } from '../../lib/errors.js';
+import { roundCount } from '../public/public.service.js';
 import { logEvent } from '../audit/audit.service.js';
 import { writeJd } from '../../agents/jdWriter/index.js';
 import { draftEvent } from '../../agents/jdWriter/audit.js';
@@ -39,6 +40,7 @@ export async function getRole(id) {
   const sb = supabase();
   const role = unwrap(await sb.from('roles').select('*').eq('id', id).maybeSingle());
   if (!role) throw notFound('Role');
+  const roundApps = await roundCount(id, role.intake_from);
   const [versions, apps, approvals] = await Promise.all([
     listVersions(id),
     sb.from('applications').select('state').eq('role_id', id).then(unwrap),
@@ -49,6 +51,7 @@ export async function getRole(id) {
     versions,
     applicationCounts: countBy(apps, 'state'),
     applicationTotal: apps.length,
+    applicationsInRound: roundApps,
     pendingApprovals: approvals,
   };
 }
@@ -112,4 +115,18 @@ export async function streamFirstDraft(user, roleId, emit) {
   } finally {
     writing.delete(roleId);
   }
+}
+
+/**
+ * Admin only (checked in the route): stop or start taking applications.
+ * Starting after the cap was reached begins a new round, so the role does not close again on the next application.
+ */
+export async function setApplicationsOpen(user, roleId, open) {
+  const role = unwrap(await supabase().from('roles').select('id, title, application_cap, intake_from').eq('id', roleId).maybeSingle());
+  if (!role) throw notFound('Role');
+  const patch = open ? { applications_closed_at: null } : { applications_closed_at: new Date().toISOString() };
+  if (open && (await roundCount(roleId, role.intake_from)) >= role.application_cap) patch.intake_from = new Date().toISOString();
+  unwrap(await supabase().from('roles').update(patch).eq('id', roleId).select('id').single());
+  await logEvent(user, { action: `${open ? 'Started' : 'Stopped'} taking applications for ${role.title}`, reason: 'Set by an admin', entityType: 'role', entityId: roleId, roleId });
+  return { open };
 }

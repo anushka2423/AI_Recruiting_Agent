@@ -139,7 +139,13 @@ export function PublicJobPage() {
               <div className="bar" />
               <h1>{job.title}</h1>
               {d.tagline && <p className="lede">{d.tagline}</p>}
-              <div className="row" style={{ margin: '18px 0 28px' }}><a className="btn accent" href="#apply">Apply now</a></div>
+              {!job.closed && <div className="row" style={{ margin: '18px 0 28px' }}><a className="btn accent" href="#apply">Apply now</a></div>}
+              {job.closed && (
+                <div className="card" role="status" style={{ margin: '18px 0 28px' }}>
+                  <h2>This role is closed</h2>
+                  <p className="sub">We are no longer accepting applications for this role. Thank you for your interest.</p>
+                </div>
+              )}
               <div className="card">
                 {d.introTitle && <h2>{d.introTitle}</h2>}
                 {d.intro.map((p, i) => <p key={i} className="pub-p">{p}</p>)}
@@ -148,7 +154,7 @@ export function PublicJobPage() {
                 <List title="Good to have" items={d.goodToHave} />
                 {d.mindset && <List title={d.mindset.intro || 'How we work'} items={d.mindset.points} />}
               </div>
-              <ApplyForm job={job} />
+              {!job.closed && <ApplyForm job={job} />}
             </>
           );
         })()}

@@ -1,9 +1,10 @@
 import { Router } from 'express';
 import { z } from 'zod';
+import { requireAdmin } from '../../middleware/auth.js';
 import { validate } from '../../middleware/validate.js';
 import { TEAMS } from '../../domain/teams.js';
 import { questionsSchema } from '../../domain/questions.js';
-import { createRole, getRole, listRoles, mustHaveSuggestions, questionSuggestions, saveQuestions, streamFirstDraft } from './roles.service.js';
+import { createRole, getRole, listRoles, mustHaveSuggestions, questionSuggestions, setApplicationsOpen, saveQuestions, streamFirstDraft } from './roles.service.js';
 
 export const rolesRouter = Router();
 const idParam = z.object({ id: z.string().uuid() });
@@ -29,6 +30,10 @@ rolesRouter.get('/', async (_req, res) => res.json({ roles: await listRoles() })
 rolesRouter.post('/', validate({ body: createSchema }), async (req, res) => res.status(201).json(await createRole(req.user, req.body)));
 rolesRouter.post('/suggest-must-haves', validate({ body: suggestSchema }), async (req, res) => res.json(await mustHaveSuggestions(req.body)));
 rolesRouter.get('/:id', validate({ params: idParam }), async (req, res) => res.json({ role: await getRole(req.params.id) }));
+
+/** Admin only: stop or start taking applications. A role also stops by itself when it reaches its cap. */
+rolesRouter.put('/:id/applications', requireAdmin, validate({ params: idParam, body: z.object({ open: z.boolean() }) }),
+  async (req, res) => res.json(await setApplicationsOpen(req.user, req.params.id, req.body.open)));
 
 rolesRouter.put('/:id/questions', validate({ params: idParam, body: z.object({ questions: questionsSchema }) }),
   async (req, res) => res.json({ questions: await saveQuestions(req.user, req.params.id, req.body.questions) }));

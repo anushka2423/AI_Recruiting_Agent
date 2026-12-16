@@ -14,6 +14,7 @@ export const api = {
     list: () => request('/roles'),
     get: (id) => request(`/roles/${id}`),
     create: (body) => request('/roles', { method: 'POST', body }),
+    setApplicationsOpen: (id, open) => request(`/roles/${id}/applications`, { method: 'PUT', body: { open } }),
     suggestMustHaves: (body) => request('/roles/suggest-must-haves', { method: 'POST', body }),
     uploadJd: (id, file) => {
       const fd = new FormData();

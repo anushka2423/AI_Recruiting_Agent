@@ -13,6 +13,7 @@ import { KanbanBoard } from '../pipeline/KanbanBoard';
 import { JdPanel } from './jd/JdPanel';
 import { RoleHistory } from '../history/RoleHistory';
 import { QuestionsEditor } from './questions/QuestionsEditor';
+import { IntakeToggle } from './share/IntakeStatus';
 import { SharePanel } from './share/SharePanel';
 import { SelectedTab } from './SelectedTab';
 
@@ -69,7 +70,7 @@ export function RolePage() {
           <>
             <div className="flowtop"><Link className="btn sm" to="/roles"><Icon name="back" /> All roles</Link></div>
             <PageHead over={`${role.team} · ${role.location}`} title={role.title} lede={`Owner: ${role.owner_name || '–'} · Opened ${timeAgo(role.created_at)}`}>
-              {role.status === 'open' && <button className="btn" onClick={() => setTab('share')}>Apply link and LinkedIn</button>}
+              <IntakeToggle role={role} />
             </PageHead>
             <ProgressTrack stage={stage} onGo={goStep} />
             {needs > 0 && (
