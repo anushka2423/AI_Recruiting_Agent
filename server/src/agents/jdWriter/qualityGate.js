@@ -67,11 +67,12 @@ export function qualityGate(output, role) {
   }
 
   // Inflated requirements
-  const cap = MAX_YEARS[role.level];
+  // An explicit experience range from the brief wins over the generic cap for the level.
+  const cap = role.experience_max != null ? Math.max(role.experience_max, 1) : MAX_YEARS[role.level];
   if (cap) {
     for (const m of text.matchAll(/(\d{1,2})\s*\+?\s*(?:years|yrs)/g)) {
       if (Number(m[1]) > cap) {
-        add('inflated_years', 'block', `Asking for ${m[1]}+ years is too much for a ${role.level} role (up to ${cap} is reasonable).`);
+        add('inflated_years', 'block', `Asking for ${m[1]}+ years is more than this role asks for (up to ${cap} is reasonable).`);
         break;
       }
     }

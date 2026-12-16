@@ -10,17 +10,18 @@ export const api = {
   dashboard: () => request('/dashboard'),
   settings: () => request('/settings'),
   setPaused: (paused) => request('/settings/pause', { method: 'PUT', body: { paused } }),
-  discovery: {
-    get: (roleId) => request(`/roles/${roleId}/discovery`),
-    plan: (roleId) => request(`/roles/${roleId}/discovery/plan`, { method: 'POST' }),
-    run: (roleId, query) => request(`/roles/${roleId}/discovery/run`, { method: 'POST', body: query }),
-    dismiss: (roleId, id) => request(`/roles/${roleId}/discovery/suggestions/${id}/dismiss`, { method: 'POST' }),
-  },
-
   roles: {
     list: () => request('/roles'),
     get: (id) => request(`/roles/${id}`),
     create: (body) => request('/roles', { method: 'POST', body }),
+    suggestMustHaves: (body) => request('/roles/suggest-must-haves', { method: 'POST', body }),
+    uploadJd: (id, file) => {
+      const fd = new FormData();
+      fd.append('file', file);
+      return request(`/roles/${id}/jd/upload`, { method: 'POST', formData: fd });
+    },
+    saveQuestions: (id, questions) => request(`/roles/${id}/questions`, { method: 'PUT', body: { questions } }),
+    suggestQuestions: (id) => request(`/roles/${id}/questions/suggest`, { method: 'POST' }),
     writeJd: (id, onEvent) => stream(`/roles/${id}/jd/generate`, onEvent),
     reviseJd: (id, note) => request(`/roles/${id}/jd/revise`, { method: 'POST', body: { note } }),
     updateJd: (versionId, body) => request(`/jd-versions/${versionId}`, { method: 'PUT', body }),
@@ -66,4 +67,45 @@ export const api = {
   },
 
   audit: (params) => request('/audit' + qs(params)),
+
+  auth: {
+    login: (email, password) => request('/auth/login', { method: 'POST', body: { email, password } }),
+    me: () => request('/auth/me'),
+    logout: () => request('/auth/logout', { method: 'POST' }),
+    changePassword: (currentPassword, newPassword) => request('/auth/change-password', { method: 'POST', body: { currentPassword, newPassword } }),
+  },
+
+  team: {
+    interviewers: (round) => request(`/team/interviewers?round=${round}`),
+  },
+
+  // Admin only (the server enforces it; the screens are also hidden from employees).
+  admin: {
+    designations: () => request('/admin/designations'),
+    createDesignation: (name) => request('/admin/designations', { method: 'POST', body: { name } }),
+    renameDesignation: (id, name) => request(`/admin/designations/${id}`, { method: 'PATCH', body: { name } }),
+    deleteDesignation: (id) => request(`/admin/designations/${id}`, { method: 'DELETE' }),
+    employees: () => request('/admin/employees'),
+    createEmployee: (body) => request('/admin/employees', { method: 'POST', body }),
+    updateEmployee: (id, body) => request(`/admin/employees/${id}`, { method: 'PATCH', body }),
+    resetPassword: (id, password) => request(`/admin/employees/${id}/password`, { method: 'POST', body: { password } }),
+  },
+
+  // Open to everyone: the public job page and the apply form.
+  publicJobs: {
+    get: (id) => request(`/public/jobs/${id}`),
+    apply: (id, { fullName, email, phone, coverNote, consent, website, answers, source, file }) => {
+      const fd = new FormData();
+      fd.append('fullName', fullName);
+      fd.append('email', email);
+      fd.append('phone', phone || '');
+      fd.append('coverNote', coverNote || '');
+      fd.append('consent', consent ? 'true' : 'false');
+      fd.append('website', website || '');
+      fd.append('answers', JSON.stringify(answers || {}));
+      if (source) fd.append('source', source);
+      fd.append('resume', file);
+      return request(`/public/jobs/${id}/apply`, { method: 'POST', formData: fd });
+    },
+  },
 };

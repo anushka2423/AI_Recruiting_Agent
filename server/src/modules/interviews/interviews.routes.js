@@ -20,7 +20,7 @@ applicationInterviewsRouter.post('/:id/interviews', validate({
   params: z.object({ id: uuid }),
   body: z.object({
     round: z.union([z.literal(1), z.literal(2)]),
-    interviewer: z.string().trim().min(1).max(80),
+    interviewerId: uuid,
     scheduledAt: z.string().datetime({ offset: true }),
     videoLink: z.string().url().optional(),
   }),

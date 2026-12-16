@@ -2,22 +2,37 @@ import { Router } from 'express';
 import { z } from 'zod';
 import { validate } from '../../middleware/validate.js';
 import { TEAMS } from '../../domain/teams.js';
-import { createRole, getRole, listRoles, streamFirstDraft } from './roles.service.js';
+import { questionsSchema } from '../../domain/questions.js';
+import { createRole, getRole, listRoles, mustHaveSuggestions, questionSuggestions, saveQuestions, streamFirstDraft } from './roles.service.js';
 
 export const rolesRouter = Router();
 const idParam = z.object({ id: z.string().uuid() });
 
+const years = z.coerce.number().int().min(0).max(40);
 const createSchema = z.object({
   title: z.string().trim().min(2).max(120),
-  team: z.enum(TEAMS, { message: 'Choose one of the teams in the list.' }),
-  level: z.enum(['Junior', 'Mid', 'Senior', 'Lead']),
+  branch: z.enum(TEAMS, { message: 'Choose one of the company branches in the list.' }),
+  experienceMin: years,
+  experienceMax: years,
   location: z.string().trim().min(1).max(120),
   mustHaves: z.string().trim().min(2).max(1000),
+}).refine((b) => b.experienceMax >= b.experienceMin, { message: 'The most years cannot be less than the fewest.', path: ['experienceMax'] });
+
+const suggestSchema = z.object({
+  title: z.string().trim().min(2).max(120),
+  branch: z.enum(TEAMS).optional(),
+  experienceMin: years.default(0),
+  experienceMax: years.default(0),
 });
 
 rolesRouter.get('/', async (_req, res) => res.json({ roles: await listRoles() }));
 rolesRouter.post('/', validate({ body: createSchema }), async (req, res) => res.status(201).json(await createRole(req.user, req.body)));
+rolesRouter.post('/suggest-must-haves', validate({ body: suggestSchema }), async (req, res) => res.json(await mustHaveSuggestions(req.body)));
 rolesRouter.get('/:id', validate({ params: idParam }), async (req, res) => res.json({ role: await getRole(req.params.id) }));
+
+rolesRouter.put('/:id/questions', validate({ params: idParam, body: z.object({ questions: questionsSchema }) }),
+  async (req, res) => res.json({ questions: await saveQuestions(req.user, req.params.id, req.body.questions) }));
+rolesRouter.post('/:id/questions/suggest', validate({ params: idParam }), async (req, res) => res.json(await questionSuggestions(req.params.id)));
 
 /**
  * Writes the first job description draft and streams it as server-sent events:

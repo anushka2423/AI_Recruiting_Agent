@@ -34,7 +34,7 @@ function CandidateCard({ app, onOpen, onKey, draggable, moving }) {
  * Kanban board. Everyone stays visible at every stage.
  * Moves that need a person's decision (moving ahead, declining) still go through the approval steps.
  */
-export function KanbanBoard({ applications, onOpen, onBook, onAddResumes }) {
+export function KanbanBoard({ applications, onOpen, onBook }) {
   const run = useRun();
   const toast = useToast();
   const paused = useSettings().data?.paused;
@@ -94,8 +94,7 @@ export function KanbanBoard({ applications, onOpen, onBook, onAddResumes }) {
 
   if (!applications.length) {
     return (
-      <div className="card empty"><b>No applicants yet</b><br />Add resumes to start. You can add more at any time.
-        <div style={{ marginTop: 14 }}><button className="btn accent" onClick={onAddResumes}><Icon name="upload" /> Add resumes</button></div></div>
+      <div className="card empty"><b>No applicants yet</b><br />Applications appear here as people apply through the apply link.</div>
     );
   }
 
@@ -118,7 +117,6 @@ export function KanbanBoard({ applications, onOpen, onBook, onAddResumes }) {
                 {list.map((a) => <CandidateCard key={a.id} app={a} draggable moving={movingId === a.id} onOpen={onOpen} onKey={onKey} />)}
                 {!list.length && <div className="kempty">{c.hint}</div>}
               </div>
-              {ci === 0 && <button className="kadd" onClick={onAddResumes}><Icon name="upload" /> Add resumes</button>}
             </section>
           );
         })}

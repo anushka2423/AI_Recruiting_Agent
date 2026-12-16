@@ -1,4 +1,5 @@
 import { readFileSync } from 'node:fs';
+import { experienceText } from '../../domain/levels.js';
 
 const EXAMPLE = readFileSync(new URL('./style-example.md', import.meta.url), 'utf8').trim();
 
@@ -24,7 +25,8 @@ export function buildPrompt({ role, context, previous, note, issues, company }) 
     `<style_example>\n${EXAMPLE}\n</style_example>`,
     company ? `Company name: ${company}` : 'No company name was given: write "we", never name a company, and make the question heading just "What Is a <Title>?" with no "at …".',
     '<brief>',
-    tag('title', role.title), tag('team', role.team), tag('level', role.level),
+    tag('title', role.title), tag('branch', role.team), tag('level', role.level),
+    ...(role.experience_min != null ? [tag('experience', experienceText(role.experience_min, role.experience_max))] : []),
     tag('location', role.location), tag('must_haves', role.must_haves),
     '</brief>',
   ];

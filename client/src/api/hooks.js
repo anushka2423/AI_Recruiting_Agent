@@ -10,10 +10,12 @@ export const useApplications = (filters) => useQuery({ queryKey: ['applications'
 export const useApplication = (id) => useQuery({ queryKey: ['application', id], queryFn: () => api.applications.get(id).then((r) => r.application), enabled: !!id });
 export const useApprovals = () => useQuery({ queryKey: ['approvals'], queryFn: () => api.approvals.list().then((r) => r.approvals) });
 export const useAudit = (params) => useQuery({ queryKey: ['audit', params], queryFn: () => api.audit(params).then((r) => r.events) });
-export const useDiscovery = (roleId) => useQuery({ queryKey: ['discovery', roleId], queryFn: () => api.discovery.get(roleId), enabled: !!roleId });
 export const useSettings = () => useQuery({ queryKey: ['settings'], queryFn: api.settings });
 export const useDashboard = () => useQuery({ queryKey: ['dashboard'], queryFn: api.dashboard });
 export const useInterviews = (range) => useQuery({ queryKey: ['interviews', range], queryFn: () => api.interviews.list(range).then((r) => r.interviews) });
+export const useInterviewers = (round) => useQuery({ queryKey: ['interviewers', round], queryFn: () => api.team.interviewers(round).then((r) => r.interviewers), enabled: !!round });
+export const useDesignations = () => useQuery({ queryKey: ['admin', 'designations'], queryFn: () => api.admin.designations().then((r) => r.designations) });
+export const useEmployees = () => useQuery({ queryKey: ['admin', 'employees'], queryFn: () => api.admin.employees().then((r) => r.employees) });
 
 /**
  * Wrap any API call as an action: shows a message when it works or fails, then refreshes the data.

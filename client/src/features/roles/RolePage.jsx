@@ -11,9 +11,10 @@ import { BookInterviewModal } from '../pipeline/BookInterviewModal';
 import { CandidateDrawer } from '../pipeline/CandidateDrawer';
 import { KanbanBoard } from '../pipeline/KanbanBoard';
 import { JdPanel } from './jd/JdPanel';
-import { ProfileSuggestions } from './discovery/ProfileSuggestions';
+import { RoleHistory } from '../history/RoleHistory';
+import { QuestionsEditor } from './questions/QuestionsEditor';
+import { SharePanel } from './share/SharePanel';
 import { SelectedTab } from './SelectedTab';
-import { ResumesTab } from './ResumesTab';
 
 function ProgressTrack({ stage, onGo }) {
   return (
@@ -28,14 +29,9 @@ function ProgressTrack({ stage, onGo }) {
   );
 }
 
-/** Job description and the candidate profiles slot side by side. This layout lives only on the role page. */
+/** The job description tab. */
 function JdTab({ role }) {
-  return (
-    <div className="split">
-      <div className="splitL"><JdPanel role={role} /></div>
-      <aside className="splitR"><ProfileSuggestions role={role} /></aside>
-    </div>
-  );
+  return <JdPanel role={role} />;
 }
 
 export function RolePage() {
@@ -68,12 +64,12 @@ export function RolePage() {
         const apps = all.filter((a) => !SELECTED_STATES.includes(a.state)); // the board
         const needs = role.pendingApprovals.length + (role.applicationCounts.round1_done || 0);
         const stage = roleStage({ ...role, jdApproved: role.versions.some((v) => v.status === 'approved') });
-        const tabs = [['cands', `Candidates (${apps.length})`], ['jd', 'Job description'], ['resumes', 'Add resumes'], ['selected', `Selected (${selected.length})`]];
+        const tabs = [['cands', `Candidates (${apps.length})`], ['jd', 'Job description'], ['questions', 'Applicant questions'], ['share', 'Share'], ['selected', `Selected (${selected.length})`], ['history', 'History']];
         return (
           <>
             <div className="flowtop"><Link className="btn sm" to="/roles"><Icon name="back" /> All roles</Link></div>
             <PageHead over={`${role.team} · ${role.location}`} title={role.title} lede={`Owner: ${role.owner_name || '–'} · Opened ${timeAgo(role.created_at)}`}>
-              {<button className="btn accent" onClick={() => setTab('resumes')}><Icon name="upload" /> Add resumes</button>}
+              {role.status === 'open' && <button className="btn" onClick={() => setTab('share')}>Apply link and LinkedIn</button>}
             </PageHead>
             <ProgressTrack stage={stage} onGo={goStep} />
             {needs > 0 && (
@@ -85,10 +81,12 @@ export function RolePage() {
               {tabs.map(([k, label]) => <button key={k} role="tab" aria-selected={tab === k} onClick={() => setTab(k)}>{label}</button>)}
             </div>
             <div style={{ marginTop: 20 }}>
-              {tab === 'cands' && <KanbanBoard applications={apps} onOpen={open} onBook={(app, round) => setBook({ app, round })} onAddResumes={() => setTab('resumes')} />}
+              {tab === 'cands' && <KanbanBoard applications={apps} onOpen={open} onBook={(app, round) => setBook({ app, round })} />}
               {tab === 'jd' && <JdTab role={role} />}
               {tab === 'selected' && <SelectedTab applications={selected} onOpen={open} />}
-              {tab === 'resumes' && <ResumesTab role={role} applications={all} onDone={() => setTab('cands')} />}
+              {tab === 'questions' && <QuestionsEditor key={role.id} role={role} />}
+              {tab === 'share' && <SharePanel role={role} version={role.versions.find((v) => v.status === 'approved')} />}
+              {tab === 'history' && <RoleHistory roleId={role.id} />}
             </div>
             {openId && <CandidateDrawer applicationId={openId} onClose={close} />}
             {book && <BookInterviewModal application={book.app} round={book.round} onClose={() => setBook(null)} />}

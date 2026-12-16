@@ -1,9 +1,13 @@
+import { randomUUID } from 'node:crypto';
 import { supabase } from '../../lib/supabase.js';
 import { notFound, unwrap } from '../../lib/errors.js';
 import { logEvent } from '../audit/audit.service.js';
 import { writeJd } from '../../agents/jdWriter/index.js';
 import { draftEvent } from '../../agents/jdWriter/audit.js';
 import { createVersion, listVersions } from '../jd/jd.service.js';
+import { levelFromYears } from '../../domain/levels.js';
+import { assertFairQuestions, normaliseQuestions } from '../../domain/questions.js';
+import { suggestMustHaves, suggestQuestions } from '../../agents/roleAssist/index.js';
 
 const countBy = (rows, key) => rows.reduce((m, r) => ((m[r[key]] = (m[r[key]] || 0) + 1), m), {});
 
@@ -49,14 +53,40 @@ export async function getRole(id) {
   };
 }
 
-/** Step 1 of "New role": save the brief right away. The job description is written next (see streamFirstDraft). */
+/**
+ * Step 1 of "New role": save the brief right away. The job description is written (or uploaded) next.
+ * `team` holds the company branch and `level` is worked out from the experience range, so the job description
+ * writer and the profile finder keep working as before.
+ */
 export async function createRole(user, input) {
-  const sb = supabase();
-  const role = unwrap(await sb.from('roles').insert({
-    title: input.title, team: input.team, level: input.level, location: input.location, must_haves: input.mustHaves,
+  const role = unwrap(await supabase().from('roles').insert({
+    title: input.title, team: input.branch, level: levelFromYears(input.experienceMin),
+    experience_min: input.experienceMin, experience_max: input.experienceMax, location: input.location, must_haves: input.mustHaves,
   }).select().single());
   await logEvent(user, { action: `Created the role ${role.title}`, reason: 'New role', entityType: 'role', entityId: role.id, roleId: role.id });
   return { role };
+}
+
+export const mustHaveSuggestions = (input) => suggestMustHaves(input);
+
+// ---------- questions applicants answer on the public apply page ----------
+
+export async function saveQuestions(user, roleId, questions) {
+  assertFairQuestions(questions);
+  const rows = normaliseQuestions(questions, randomUUID);
+  const role = unwrap(await supabase().from('roles').update({ screening_questions: rows }).eq('id', roleId).select('id, title').maybeSingle());
+  if (!role) throw notFound('Role');
+  await logEvent(user, { action: `Set ${rows.length} applicant question${rows.length === 1 ? '' : 's'} for ${role.title}`, reason: 'Set by a person', entityType: 'role', entityId: roleId, roleId });
+  return rows;
+}
+
+/** Suggestions only: nothing is saved until a person keeps them. */
+export async function questionSuggestions(roleId) {
+  const role = unwrap(await supabase().from('roles').select('*').eq('id', roleId).maybeSingle());
+  if (!role) throw notFound('Role');
+  const [version] = (await listVersions(roleId)).filter((v) => v.status !== 'superseded');
+  const mustHaves = version?.body?.mustHaves?.length ? version.body.mustHaves : role.must_haves.split(',').map((m) => m.trim()).filter(Boolean);
+  return suggestQuestions({ role, mustHaves, intro: version?.body?.intro || [] });
 }
 
 // Roles whose first draft is being written right now (stops two screens writing the same draft twice).

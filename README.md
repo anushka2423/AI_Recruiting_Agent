@@ -1,15 +1,15 @@
 # Hiring Assistant
 
-A hiring workspace where people run the hiring loop (role brief, job description, resumes, interviews, decisions) with every irreversible step behind an approval. **This repository is Phase 1: the foundation.** It has no sign-in (everyone acts as "the hiring team"), one AI agent (the JD Writer), no resume parsing or scoring, no email, calendar or job-portal integrations, and a Profile Finder that suggests public LinkedIn profiles through Apify. See [docs/DECISIONS.md](docs/DECISIONS.md) for what is deliberately left out and why.
+A hiring workspace where people run the hiring loop (role brief, job description, resumes, interviews, decisions) with every irreversible step behind an approval. **This repository is Phase 1: the foundation.** It now has sign-in (admins and employees, see below), one AI agent (the JD Writer), no resume parsing or scoring, no email, calendar or job-portal integrations. See [docs/DECISIONS.md](docs/DECISIONS.md) for what is deliberately left out and why.
 
 | Layer | Choice |
 | --- | --- |
 | Frontend | React 18 + Vite, React Router, TanStack Query |
 | Backend | Node.js 20+, Express 5, Zod validation |
 | Database and file storage | Supabase (Postgres, Storage) |
-| AI | Claude via `@anthropic-ai/sdk`: configuration and a thin service only |
+| AI | OpenAI via the `openai` SDK (job descriptions, must-have and question suggestions). Optional: without a key the app uses plain templates |
 
-> **There is no authentication in Phase 1.** Anyone who can reach the API can use it. Run it locally or on a private network only.
+> **Sign-in and roles.** Every page and API route needs a signed-in person, except the public job page (`/jobs/<role id>`) and its apply form. **Admins** can do everything, including adding employees, designations and interview levels (the Team page). **Employees** can do all the hiring work (roles, approvals, interviews, feedback) but cannot see or use the Team page. Create the first admin with `npm run create-admin -w server -- you@company.com "Your Name" "a-long-password"` after running migrations `0004` and `0005`.
 
 ## Quick start
 

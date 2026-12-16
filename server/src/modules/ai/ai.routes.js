@@ -2,10 +2,10 @@ import { Router } from 'express';
 import { z } from 'zod';
 import { validate } from '../../middleware/validate.js';
 import { writeJd } from '../../agents/jdWriter/index.js';
-import { claudeStatus } from './ai.service.js';
+import { aiStatus } from './ai.service.js';
 
 export const aiRouter = Router();
-aiRouter.get('/status', (_req, res) => res.json(claudeStatus()));
+aiRouter.get('/status', (_req, res) => res.json(aiStatus()));
 
 const briefSchema = z.object({
   title: z.string().trim().min(2).max(120),

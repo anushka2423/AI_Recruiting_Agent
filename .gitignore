@@ -33,3 +33,5 @@ npm-debug.log*
 # Local scratch and test files
 *.local
 .claude/settings.local.json
+
+docs/

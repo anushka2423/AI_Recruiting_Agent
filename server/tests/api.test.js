@@ -4,7 +4,9 @@ import request from 'supertest';
 import { createApp } from '../src/app.js';
 import { supabaseConfigured } from '../src/config/env.js';
 
-const app = createApp();
+// Most tests act as a signed-in admin; the sign-in rules themselves are tested in auth.test.js.
+const asAdmin = (req, _res, next) => { req.user = { id: 'u1', label: 'Test Admin', role: 'admin', isAdmin: true }; next(); };
+const app = createApp({ authenticate: asAdmin });
 
 test('health is public and reports configuration', async () => {
   const res = await request(app).get('/api/health').expect(200);
@@ -20,7 +22,7 @@ test('unknown routes return a JSON 404', async () => {
 test('invalid input is rejected before touching the database', async () => {
   const res = await request(app).post('/api/roles').send({ title: 'x' }).expect(400);
   assert.equal(res.body.error.code, 'validation_error');
-  assert.ok(res.body.error.details.team);
+  assert.ok(res.body.error.details.branch);
 });
 
 test('malformed ids are rejected', async () => {
@@ -30,12 +32,6 @@ test('malformed ids are rejected', async () => {
 test('data routes explain a missing database configuration', { skip: supabaseConfigured }, async () => {
   const res = await request(app).get('/api/roles').expect(503);
   assert.equal(res.body.error.code, 'supabase_not_configured');
-});
-
-test('discovery routes validate their input', async () => {
-  const id = '00000000-0000-0000-0000-000000000001';
-  await request(app).post(`/api/roles/${id}/discovery/run`).send({ jobTitles: [] }).expect(400);
-  await request(app).post('/api/roles/not-a-uuid/discovery/plan').expect(400);
 });
 
 import { findContact } from '../src/utils/resumeContact.js';

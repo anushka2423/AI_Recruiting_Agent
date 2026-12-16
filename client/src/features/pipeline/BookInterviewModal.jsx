@@ -1,8 +1,7 @@
 import { useState } from 'react';
 import { api } from '../../api/endpoints';
-import { useRun } from '../../api/hooks';
+import { useInterviewers, useRun } from '../../api/hooks';
 import { Modal } from '../../components/ui/Modal';
-import { INTERVIEWERS } from '../../lib/constants';
 
 /** Pick a date and a time, then press Save: the choice only counts once it is saved. Value is "YYYY-MM-DDTHH:mm". */
 function DateTimePick({ value, onChange, disabled }) {
@@ -38,9 +37,10 @@ function DateTimePick({ value, onChange, disabled }) {
 /** Schedule the first or second interview from here. No invites are sent yet. */
 export function BookInterviewModal({ application, round, onClose, onBooked }) {
   const run = useRun();
-  const names = INTERVIEWERS[round] || [];
+  const people = useInterviewers(round);
+  const interviewers = people.data || [];
   const second = round === 2;
-  const [interviewer, setInterviewer] = useState(names.length === 1 ? names[0] : '');
+  const [interviewerId, setInterviewerId] = useState('');
   const [when, setWhen] = useState('');
   const [busy, setBusy] = useState(false);
 
@@ -48,8 +48,9 @@ export function BookInterviewModal({ application, round, onClose, onBooked }) {
     e.preventDefault();
     if (!when) return;
     setBusy(true);
-    const body = { round, interviewer, scheduledAt: new Date(when).toISOString() };
-    const r = await run(() => api.applications.bookInterview(application.id, body), `${second ? 'Second' : 'First'} interview scheduled with ${interviewer}.`);
+    const body = { round, interviewerId, scheduledAt: new Date(when).toISOString() };
+    const name = interviewers.find((p) => p.id === interviewerId)?.name;
+    const r = await run(() => api.applications.bookInterview(application.id, body), `${second ? 'Second' : 'First'} interview scheduled with ${name}.`);
     setBusy(false);
     if (r) { onClose(); onBooked?.(); }
   };
@@ -58,9 +59,10 @@ export function BookInterviewModal({ application, round, onClose, onBooked }) {
     <Modal small title={`Schedule ${second ? 'second' : 'first'} interview · ${application.candidate.full_name}`} onClose={onClose}>
       <form className="stack" onSubmit={submit}>
         <p className="sub" style={{ margin: 0 }}>Choose the interviewer and when the {second ? 'second' : 'first'} interview will happen. Invites are not sent from this app yet.</p>
-        <label className="f">Interviewer<select className="in" required disabled={busy} value={interviewer} onChange={(e) => setInterviewer(e.target.value)}><option value="" disabled>Choose an interviewer</option>{names.map((n) => <option key={n} value={n}>{n}</option>)}</select></label>
+        <label className="f">Interviewer<select className="in" required disabled={busy || people.isLoading} value={interviewerId} onChange={(e) => setInterviewerId(e.target.value)}><option value="" disabled>{people.isLoading ? 'Loading…' : 'Choose an interviewer'}</option>{interviewers.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</select></label>
+        {!people.isLoading && !interviewers.length && <p className="note" style={{ margin: 0 }}>No one is set up for {second ? 'second' : 'first'} interviews yet. An admin can add this on the Team page.</p>}
         <DateTimePick value={when} onChange={setWhen} disabled={busy} />
-        <button className="btn accent" disabled={busy || !when || !interviewer}>{busy ? 'Saving…' : 'Schedule interview'}</button>
+        <button className="btn accent" disabled={busy || !when || !interviewerId}>{busy ? 'Saving…' : 'Schedule interview'}</button>
         {!when && <p className="note" style={{ margin: 0 }}>Choose a date and press “Save date” first.</p>}
       </form>
     </Modal>

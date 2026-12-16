@@ -1,7 +1,9 @@
 import { Router } from 'express';
 import { z } from 'zod';
 import { validate } from '../../middleware/validate.js';
-import { updateBody, revise } from './jd.service.js';
+import multer from 'multer';
+import { AppError } from '../../lib/errors.js';
+import { updateBody, revise, createFromUpload } from './jd.service.js';
 
 export const jdRouter = Router();
 
@@ -24,4 +26,16 @@ jdRouter.put('/jd-versions/:id', validate({ params: z.object({ id: z.string().uu
 
 jdRouter.post('/roles/:id/jd/revise', validate({ params: z.object({ id: z.string().uuid() }), body: z.object({ note: z.string().trim().max(500).default('') }) }), async (req, res) => {
   res.status(201).json({ version: await revise(req.user, req.params.id, req.body.note) });
+});
+
+const jdUpload = multer({
+  storage: multer.memoryStorage(),
+  limits: { fileSize: 5 * 1024 * 1024, files: 1 },
+  fileFilter: (_req, file, cb) => (/\.(pdf|docx|txt)$/i.test(file.originalname) ? cb(null, true) : cb(new AppError(400, 'bad_file_type', 'Upload the job description as a PDF, Word (.docx) or text file.'))),
+});
+
+/** Multipart: field `file`. Turns an existing job description into a draft that waits for approval. */
+jdRouter.post('/roles/:id/jd/upload', validate({ params: z.object({ id: z.string().uuid() }) }), jdUpload.single('file'), async (req, res) => {
+  if (!req.file) throw new AppError(400, 'no_file', 'Choose a file to upload.');
+  res.status(201).json({ version: await createFromUpload(req.user, req.params.id, req.file) });
 });

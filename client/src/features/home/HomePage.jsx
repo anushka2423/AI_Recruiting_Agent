@@ -69,7 +69,7 @@ export function HomePage() {
             </QueryState>
           </div>
           <div className="card">
-            <div className="row between"><h2>Recent activity</h2><Link className="link" to="/history">History</Link></div>
+            <div className="row between"><h2>Recent activity</h2><Link className="link" to="/roles">Open a role for its history</Link></div>
             <QueryState query={audit}>{(events) => <Feed events={events} />}</QueryState>
           </div>
         </div>

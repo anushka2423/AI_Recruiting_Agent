@@ -12,6 +12,7 @@ export const notFound = (what = 'Item') => new AppError(404, 'not_found', `${wha
 export function unwrap({ data, error }) {
   if (error) {
     if (error.code === '23505') throw new AppError(409, 'conflict', 'That already exists.');
+    if (error.code === '23503') throw new AppError(409, 'in_use', 'That is still in use, so it cannot be removed.');
     if (error.code === '22P02') throw new AppError(400, 'bad_request', 'One of the values has the wrong format.');
     throw new AppError(500, 'database_error', error.message);
   }

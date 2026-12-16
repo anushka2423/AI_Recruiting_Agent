@@ -10,15 +10,21 @@ const REQUIRED_STATE = { 1: 'shortlisted', 2: 'advanced' };
 const NEXT_STATE = { 1: 'round1_scheduled', 2: 'round2_scheduled' };
 
 /** A person records an interview they have arranged. The app does not read calendars or send invites yet. */
-export async function scheduleInterview(user, applicationId, { round, interviewer, scheduledAt, videoLink }) {
+export async function scheduleInterview(user, applicationId, { round, interviewerId, scheduledAt, videoLink }) {
   await assertNotPaused();
+  // The interviewer must be an active team member who is set up for this round.
+  const person = unwrap(await supabase().from('profiles').select('id, full_name, active, interview_levels').eq('id', interviewerId).maybeSingle());
+  if (!person || !person.active || !person.interview_levels.includes(round)) {
+    throw new AppError(400, 'bad_interviewer', `That person cannot take ${round === 1 ? 'first' : 'second'} interviews. Pick someone from the list.`);
+  }
+  const interviewer = person.full_name;
   const a = await getApplication(applicationId);
   if (a.state !== REQUIRED_STATE[round]) {
     throw new AppError(409, 'invalid_transition', round === 1 ? 'Only shortlisted candidates can be booked for a first interview.' : 'Only candidates who moved ahead can be booked for a second interview.');
   }
   const sb = supabase();
   const interview = unwrap(await sb.from('interviews').insert({
-    application_id: applicationId, round, interviewer, scheduled_at: scheduledAt, video_link: videoLink ?? null,
+    application_id: applicationId, round, interviewer, interviewer_id: person.id, scheduled_at: scheduledAt, video_link: videoLink ?? null,
   }).select().single());
   unwrap(await sb.from('applications').update({ state: NEXT_STATE[round] }).eq('id', applicationId));
   await logEvent(user, {

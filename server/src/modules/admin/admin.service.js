@@ -1,0 +1,110 @@
+import { supabase } from '../../lib/supabase.js';
+import { AppError, notFound, unwrap } from '../../lib/errors.js';
+import { PROFILE_SELECT, clearAuthCache } from '../../middleware/auth.js';
+import { logEvent } from '../audit/audit.service.js';
+
+const employeeOf = (p) => ({
+  id: p.id, fullName: p.full_name, email: p.email, role: p.app_role, active: p.active,
+  interviewLevels: p.interview_levels ?? [], designation: p.designation ?? null,
+});
+
+// ---------- designations ----------
+
+export async function listDesignations() {
+  const [designations, profiles] = await Promise.all([
+    supabase().from('designations').select('id, name, created_at').order('name').then(unwrap),
+    supabase().from('profiles').select('designation_id').then(unwrap),
+  ]);
+  return designations.map((d) => ({ ...d, employeeCount: profiles.filter((p) => p.designation_id === d.id).length }));
+}
+
+export async function createDesignation(user, name) {
+  const d = unwrap(await supabase().from('designations').insert({ name }).select('id, name, created_at').single());
+  await logEvent(user, { action: `Created the designation ${d.name}`, reason: 'Set up by an admin', entityType: 'designation', entityId: d.id });
+  return { ...d, employeeCount: 0 };
+}
+
+export async function renameDesignation(user, id, name) {
+  const d = unwrap(await supabase().from('designations').update({ name }).eq('id', id).select('id, name, created_at').maybeSingle());
+  if (!d) throw notFound('Designation');
+  await logEvent(user, { action: `Renamed a designation to ${d.name}`, reason: 'Set up by an admin', entityType: 'designation', entityId: id });
+  return d;
+}
+
+export async function deleteDesignation(user, id) {
+  const sb = supabase();
+  const d = unwrap(await sb.from('designations').select('id, name').eq('id', id).maybeSingle());
+  if (!d) throw notFound('Designation');
+  const used = unwrap(await sb.from('profiles').select('id').eq('designation_id', id).limit(1));
+  if (used.length) throw new AppError(409, 'in_use', `${d.name} is assigned to someone. Give them another designation first.`);
+  unwrap(await sb.from('designations').delete().eq('id', id));
+  await logEvent(user, { action: `Removed the designation ${d.name}`, reason: 'Set up by an admin', entityType: 'designation', entityId: id });
+}
+
+async function assertDesignation(id) {
+  if (!id) return;
+  const found = unwrap(await supabase().from('designations').select('id').eq('id', id).maybeSingle());
+  if (!found) throw new AppError(400, 'bad_designation', 'That designation does not exist.');
+}
+
+// ---------- employees ----------
+
+export async function listEmployees() {
+  const rows = unwrap(await supabase().from('profiles').select(PROFILE_SELECT).order('full_name'));
+  return rows.map(employeeOf);
+}
+
+async function getProfile(id) {
+  const p = unwrap(await supabase().from('profiles').select(PROFILE_SELECT).eq('id', id).maybeSingle());
+  if (!p) throw notFound('Employee');
+  return p;
+}
+
+/** Creates the sign-in (Supabase Auth) and the profile together; if the second step fails the first is undone. */
+export async function createEmployee(user, { fullName, email, password, designationId, interviewLevels }) {
+  await assertDesignation(designationId);
+  const sb = supabase();
+  const { data, error } = await sb.auth.admin.createUser({ email, password, email_confirm: true, user_metadata: { full_name: fullName } });
+  if (error) {
+    const taken = /already|registered|exists/i.test(error.message);
+    throw new AppError(taken ? 409 : 400, taken ? 'email_taken' : 'create_failed', taken ? 'Someone with that email already has an account.' : error.message);
+  }
+  const { error: profileError } = await sb.from('profiles').insert({
+    id: data.user.id, full_name: fullName, email, app_role: 'employee',
+    designation_id: designationId ?? null, interview_levels: interviewLevels ?? [],
+  });
+  if (profileError) {
+    await sb.auth.admin.deleteUser(data.user.id).catch(() => {});
+    throw new AppError(500, 'create_failed', profileError.message);
+  }
+  await logEvent(user, { action: `Added ${fullName} to the team`, reason: 'Set up by an admin', entityType: 'profile', entityId: data.user.id });
+  return employeeOf(await getProfile(data.user.id));
+}
+
+export async function updateEmployee(user, id, patch) {
+  const current = await getProfile(id);
+  if (id === user.id && patch.active === false) throw new AppError(409, 'self_lockout', 'You cannot switch off your own account.');
+  await assertDesignation(patch.designationId);
+  const update = {};
+  if (patch.fullName !== undefined) update.full_name = patch.fullName;
+  if (patch.designationId !== undefined) update.designation_id = patch.designationId;
+  if (patch.interviewLevels !== undefined) update.interview_levels = patch.interviewLevels;
+  if (patch.active !== undefined) update.active = patch.active;
+  unwrap(await supabase().from('profiles').update(update).eq('id', id));
+  clearAuthCache(id); // switching someone off or changing their details takes effect straight away
+  const parts = [];
+  if (patch.designationId !== undefined) parts.push('designation');
+  if (patch.interviewLevels !== undefined) parts.push('interview levels');
+  if (patch.active !== undefined) parts.push(patch.active ? 'switched on' : 'switched off');
+  if (patch.fullName !== undefined) parts.push('name');
+  await logEvent(user, { action: `Updated ${current.full_name} (${parts.join(', ')})`, reason: 'Set up by an admin', entityType: 'profile', entityId: id });
+  return employeeOf(await getProfile(id));
+}
+
+export async function resetPassword(user, id, password) {
+  const p = await getProfile(id);
+  const { error } = await supabase().auth.admin.updateUserById(id, { password });
+  if (error) throw new AppError(400, 'password_rejected', error.message);
+  clearAuthCache(id);
+  await logEvent(user, { action: `Set a new password for ${p.full_name}`, reason: 'Set up by an admin', entityType: 'profile', entityId: id });
+}

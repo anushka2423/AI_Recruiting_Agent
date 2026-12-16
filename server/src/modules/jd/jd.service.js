@@ -3,6 +3,8 @@ import { AppError, notFound, unwrap } from '../../lib/errors.js';
 import { logEvent } from '../audit/audit.service.js';
 import { writeJd } from '../../agents/jdWriter/index.js';
 import { draftEvent } from '../../agents/jdWriter/audit.js';
+import { structureJd } from '../../agents/roleAssist/index.js';
+import { uploadedText } from './jd.upload.js';
 
 /** Insert a JD version, copy its criteria, and put it in the approvals inbox. */
 export async function createVersion(user, { role, version, body, criteria, note = '' }) {
@@ -66,4 +68,28 @@ export async function updateBody(user, versionId, body) {
   const updated = unwrap(await sb.from('jd_versions').update({ body: { ...body, meta: v.body?.meta } }).eq('id', versionId).select().single());
   await logEvent(user, { action: 'Edited the job description draft', reason: `Version ${v.version}`, entityType: 'jd_version', entityId: versionId, roleId: v.role_id });
   return updated;
+}
+
+/**
+ * "I already have a job description": read the uploaded file, put it into sections and open it for approval like any
+ * other draft. If a draft is waiting it is replaced; an approved version stays live until this one is approved.
+ */
+export async function createFromUpload(user, roleId, file) {
+  const sb = supabase();
+  const role = unwrap(await sb.from('roles').select('*').eq('id', roleId).maybeSingle());
+  if (!role) throw notFound('Role');
+  const text = await uploadedText(file);
+  const body = await structureJd({ role, text, filename: file.originalname });
+
+  const versions = await listVersions(roleId);
+  const pending = versions.find((v) => v.status === 'pending');
+  if (pending) {
+    unwrap(await sb.from('jd_versions').update({ status: 'superseded' }).eq('id', pending.id));
+    unwrap(await sb.from('approvals').update({ status: 'rejected', decided_at: new Date().toISOString(), note: 'Replaced by an uploaded job description' })
+      .eq('jd_version_id', pending.id).eq('status', 'pending'));
+  }
+  const next = await createVersion(user, { role, version: (versions[0]?.version || 0) + 1, body, criteria: [], note: `Uploaded: ${file.originalname}` });
+  unwrap(await sb.from('roles').update({ jd_source: 'uploaded' }).eq('id', roleId));
+  await logEvent(user, { action: `Uploaded a job description for ${role.title} (${file.originalname})`, reason: 'Waiting for approval', entityType: 'jd_version', entityId: next.id, roleId });
+  return next;
 }

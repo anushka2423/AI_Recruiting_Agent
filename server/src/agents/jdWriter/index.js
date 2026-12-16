@@ -21,7 +21,7 @@ const toCriteriaRows = (list) => list.map((c, i) => ({
  * Returns { body, criteria, meta }. `body.meta` records who wrote it, which context files were used,
  * open questions for the team and any quality issues still left for a person to look at.
  *
- * Never throws for model problems: if Claude is unavailable or keeps returning bad output the
+ * Never throws for model problems: if the AI is unavailable or keeps returning bad output the
  * deterministic template is used and the meta says so, so the hiring flow is never blocked.
  * `deps` lets tests inject a fake model and context; `deps.onProgress` receives { type: 'partial' | 'status' } events
  * while the draft is being written (used to stream it to the screen).
@@ -30,7 +30,7 @@ export async function writeJd({ role, previous, note }, deps = {}) {
   const callModel = deps.callModel || ((args) => structured({ ...args, tool: submitJdTool, maxTokens: 5000 }));
   const progress = deps.onProgress || (() => {});
   const context = deps.context || await loadContext(undefined, role.team);
-  const meta = { writer: 'jd-writer', model: env.CLAUDE_MODEL, sources: [], questions: [], issues: [], attempts: 0 };
+  const meta = { writer: 'jd-writer', model: env.OPENAI_MODEL, sources: [], questions: [], issues: [], attempts: 0 };
 
   let issues = [];
   let last = null;
@@ -67,7 +67,7 @@ export async function writeJd({ role, previous, note }, deps = {}) {
   }
 
   if (!last) {
-    return templateFallback(role, meta, lastError?.code === 'claude_not_configured' ? 'Claude is not configured' : 'The JD Writer was unavailable, so a standard template was used');
+    return templateFallback(role, meta, lastError?.code === 'ai_not_configured' ? 'The AI is not configured' : 'The JD Writer was unavailable, so a standard template was used');
   }
 
   const { criteria, questions, sourcesUsed, ...body } = last;

@@ -1,6 +1,6 @@
 /**
- * Fairness guard (PRD: the agent never uses age, gender, marital status, religion, caste or looks).
- * Searches may only use job-related terms; reasons may only talk about work.
+ * Fairness guard (the AI never uses age, gender, marital status, religion, caste or looks).
+ * Suggestions and questions may only use job-related terms.
  */
 const PROTECTED = /\b(age[ds]?|young|younger|youngest|old(?:er)?|elderly|senior citizen|gender|male|female|man|woman|men|women|girl|boy|married|unmarried|single|marital|religion|religious|hindu|muslim|christian|sikh|jain|buddhist|caste|race|racial|ethnic|ethnicity|pregnan\w*|disab\w*|photo|picture|handsome|beautiful|attractive)\b/i;
 

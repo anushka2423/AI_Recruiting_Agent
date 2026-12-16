@@ -47,11 +47,11 @@ export function roleStage(role) {
   return 1;
 }
 
-/** Teams (ventures) of the group, from pragyaa.io/about. Keep in step with server/src/domain/teams.js. */
 /** People who reached the offer stage leave the board and appear in the role's Selected tab. */
 export const SELECTED_STATES = ['handed_to_humans'];
 
-export const TEAMS = ['Consulting', 'LegalGraph AI', 'allNeurons AI', 'AI Education', 'AI Community', 'AI Evaluation'];
+/** Company branches a role can be created for. Keep in step with server/src/domain/teams.js. */
+export const TEAMS = ['allNeurons', 'Pragyaa', 'Agentic AI Institute'];
 
-/** Who can be picked as the interviewer for each round. */
-export const INTERVIEWERS = { 1: ['Tejaswi'], 2: ['Muktida', 'Neeraj'] };
+/** What an interview level means. Admins give each employee the rounds they can take. */
+export const LEVEL_LABEL = { 1: 'First interview', 2: 'Second interview' };

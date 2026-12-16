@@ -180,6 +180,13 @@ export function CandidateDrawer({ applicationId, onClose }) {
             </div>
             <NextPanel app={app} criteria={criteria} paused={paused} onBook={setBook} onClose={onClose} />
             <Details app={app} />
+            {(app.answers?.length > 0 || app.cover_note) && (
+              <div className="box" style={{ marginTop: 12 }}>
+                <h4>What they told us when applying</h4>
+                {(app.answers || []).map((a) => <div key={a.id} style={{ marginTop: 10 }}><div className="note">{a.prompt}</div><div style={{ whiteSpace: 'pre-wrap', fontSize: 14 }}>{a.answer}</div></div>)}
+                {app.cover_note && <div style={{ marginTop: 10 }}><div className="note">Their note</div><div style={{ whiteSpace: 'pre-wrap', fontSize: 14 }}>{app.cover_note}</div></div>}
+              </div>
+            )}
             <div className="box" style={{ marginTop: 12 }}>
               <h4>Progress so far</h4>
               <ul className="timeline" style={{ marginTop: 8 }}>

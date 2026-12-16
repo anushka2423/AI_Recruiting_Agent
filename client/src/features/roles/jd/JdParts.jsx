@@ -46,18 +46,6 @@ export function JdDocument({ version }) {
   );
 }
 
-/** Profile discovery is a later phase (needs a separate privacy and product decision). */
-export function ProfileDiscoveryPlaceholder() {
-  return (
-    <div className="card">
-      <div className="row between"><h2>People who may fit</h2><span className="chip">Not turned on</span></div>
-      <div className="kempty" style={{ marginTop: 14 }}>
-        Finding people outside the company is not part of this version. It needs a separate privacy and product decision first. For now, add resumes you receive.
-      </div>
-    </div>
-  );
-}
-
 export function DownloadButtons({ role, version }) {
   const toast = useToast();
   const go = (format) => { try { toast(`Saved ${downloadJd(role, version, format)}`); } catch { toast('Could not create the file.'); } };
