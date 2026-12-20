@@ -1,0 +1,37 @@
+FIRST INTERVIEW WRITE-UP
+Candidate: Kabir Singh
+Role: Forward Deployed Engineer (Junior, 1-3 years)
+Interviewer: anushka
+Round: First interview (45 minutes, Microsoft Teams)
+Date: Monday, 21 December 2026
+
+1. INTRODUCTION (about 5 minutes)
+Kabir has 3 years of experience. For the last 2 years he has worked as a Forward Deployed Engineer at DataBridge Systems, deploying Python data pipelines at enterprise customer sites. He explained clearly why he wants to move: he enjoys customer-facing work and wants to own a product end to end, and his current company is moving him towards a purely internal role.
+
+2. TECHNICAL DISCUSSION (about 20 minutes)
+Python: He described a pipeline he built that pulled sales data from a customer's ERP through a REST API, cleaned it with pandas and loaded it into PostgreSQL. He explained how he handled retries and bad records without losing data. His answers were specific and he could name the trade-offs he made.
+
+SQL and data modeling: I asked him to design tables for orders, customers and returns. He proposed a star schema with an orders fact table and customer and product dimensions, explained why he kept returns in a separate table, and wrote a correct query for monthly net revenue per customer using a join and a window function. He noticed on his own that a customer could have more than one address and adjusted the model.
+
+JavaScript: Lighter experience. He has written small Node.js scripts but would rely on Python for most work. He was honest about this.
+
+3. CUSTOMER SCENARIO (about 10 minutes)
+Scenario: A customer's dashboard numbers do not match their finance report and the customer is upset. Kabir first asked what the customer compares against and which date range they use before touching any code. He found a likely cause (time zone difference in the daily cut-off), explained how he would confirm it, and described how he would explain it to a non-technical finance manager without blaming them. He said he would write the cause and the fix in the shared ticket so the next person does not repeat the work.
+
+4. OWNERSHIP (about 5 minutes)
+He described a deployment that stalled for two weeks because the customer's IT team was slow to open a firewall port. He kept a daily written status, escalated early to his manager with a clear ask, and stayed on the issue until the pipeline was live. He also checked with the customer one week after go-live that the numbers were still correct.
+
+5. CANDIDATE QUESTIONS
+He asked how success is measured for this role in the first 90 days, how much time is spent at customer sites, and how feedback from customers reaches the product team. These were thoughtful and showed real interest.
+
+6. STRENGTHS
+- Solid Python and SQL, with a clear way of reasoning about data models.
+- Communicates clearly with both technical and non-technical people.
+- Takes ownership and follows work through after delivery.
+
+7. CONCERNS
+- Limited JavaScript experience. This is a small gap because Python is accepted for the role.
+- Has not worked on a product team, only on customer deployments.
+
+8. INTERVIEWER RECOMMENDATION
+Move ahead to the second round. Meets every must-have for the role: Python coding, SQL and data modeling, clear talk with technical and non-technical customers, and ownership from start to finish.

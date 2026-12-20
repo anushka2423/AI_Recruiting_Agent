@@ -6,15 +6,22 @@ import { logEvent } from '../audit/audit.service.js';
 import { writeJd } from '../../agents/jdWriter/index.js';
 import { draftEvent } from '../../agents/jdWriter/audit.js';
 import { createVersion, listVersions } from '../jd/jd.service.js';
+import { isRestricted } from '../../domain/access.js';
 import { levelFromYears } from '../../domain/levels.js';
 import { assertFairQuestions, normaliseQuestions } from '../../domain/questions.js';
 import { suggestMustHaves, suggestQuestions } from '../../agents/roleAssist/index.js';
 
 const countBy = (rows, key) => rows.reduce((m, r) => ((m[r[key]] = (m[r[key]] || 0) + 1), m), {});
 
+const assignedRoleIds = async (userId) => {
+  const rows = unwrap(await supabase().from('interviews').select('application:applications(role_id)').eq('interviewer_id', userId));
+  return [...new Set(rows.map((r) => r.application?.role_id).filter(Boolean))];
+};
+
 /** Roles with the small summary the list and home pages need. */
-export async function listRoles() {
+export async function listRoles(user) {
   const sb = supabase();
+  const only = isRestricted(user) ? await assignedRoleIds(user.id) : null;
   const [roles, apps, approvals, jds] = await Promise.all([
     sb.from('roles').select('*').order('created_at', { ascending: false }),
     sb.from('applications').select('role_id, state'),
@@ -22,7 +29,7 @@ export async function listRoles() {
     sb.from('jd_versions').select('role_id, version, status'),
   ]).then((rs) => rs.map(unwrap));
 
-  return roles.map((r) => {
+  return roles.filter((r) => !only || only.includes(r.id)).map((r) => {
     const mine = apps.filter((a) => a.role_id === r.id);
     const versions = jds.filter((j) => j.role_id === r.id);
     return {

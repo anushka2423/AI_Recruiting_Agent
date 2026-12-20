@@ -8,7 +8,9 @@ export const useRole = (id) => useQuery({ queryKey: ['role', id], queryFn: () =>
 export const useRoleApplications = (id) => useQuery({ queryKey: ['applications', 'role', id], queryFn: () => api.roles.applications(id).then((r) => r.applications), enabled: !!id });
 export const useApplications = (filters) => useQuery({ queryKey: ['applications', 'all', filters], queryFn: () => api.applications.list(filters).then((r) => r.applications) });
 export const useApplication = (id) => useQuery({ queryKey: ['application', id], queryFn: () => api.applications.get(id).then((r) => r.application), enabled: !!id });
-export const useApprovals = () => useQuery({ queryKey: ['approvals'], queryFn: () => api.approvals.list().then((r) => r.approvals) });
+export const useApprovals = (enabled = true) => useQuery({ queryKey: ['approvals'], queryFn: () => api.approvals.list().then((r) => r.approvals), enabled });
+export const usePendingInterviews = () => useQuery({ queryKey: ['interviews', 'pending'], queryFn: () => api.interviews.pending().then((r) => r.interviews) });
+export const useSourcing = (roleId) => useQuery({ queryKey: ['sourcing', roleId], queryFn: () => api.roles.sourcing(roleId), enabled: !!roleId });
 export const useAudit = (params) => useQuery({ queryKey: ['audit', params], queryFn: () => api.audit(params).then((r) => r.events) });
 export const useSettings = () => useQuery({ queryKey: ['settings'], queryFn: api.settings });
 export const useDashboard = () => useQuery({ queryKey: ['dashboard'], queryFn: api.dashboard });

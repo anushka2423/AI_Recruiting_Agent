@@ -5,12 +5,13 @@ import { Icon } from '../../components/ui/Icon';
 import { useToast } from '../../components/ui/Toast';
 import { Chip } from '../../components/ui/Chip';
 import { INTERVIEW_STATES, KANBAN, NEXT_STEP, STATE_LABEL, tone } from '../../lib/constants';
+import { DeleteCandidateButton } from './DeleteCandidateButton';
 import { initials, slotLabel } from '../../lib/format';
 
 const columnOf = (state) => KANBAN.findIndex((c) => c.states.includes(state));
 
 function CandidateCard({ app, onOpen, onKey, draggable, moving }) {
-  const iv = [...(app.interviews || [])].sort((a, b) => b.scheduled_at.localeCompare(a.scheduled_at))[0];
+  const iv = [...(app.interviews || [])].filter((i) => i.status !== 'cancelled').sort((a, b) => b.created_at.localeCompare(a.created_at))[0];
   const needs = app.state === 'round1_done';
   return (
     <div className={`kc2${moving ? ' moving' : ''}`} draggable={draggable && !moving} aria-busy={moving || undefined} tabIndex={0} role="button" data-id={app.id}
@@ -23,9 +24,12 @@ function CandidateCard({ app, onOpen, onKey, draggable, moving }) {
         <div className="kn"><b>{app.candidate.full_name}</b><small>{moving ? 'Updating…' : `via ${app.candidate.source_channel}`}</small></div>
         {moving && <span className="spin" role="status" aria-label="Updating" style={{ marginLeft: 'auto' }} />}
       </div>
-      <div className="kchips"><Chip tone={tone(app.state)}>{STATE_LABEL[app.state]}</Chip>{app.on_hold && <Chip tone="warn">On hold</Chip>}</div>
-      {iv && ['round1_scheduled', 'round2_scheduled', 'round1_done'].includes(app.state) && <div className="kmeta"><Icon name="cal" /> {iv.interviewer} · {slotLabel(iv.scheduled_at)}</div>}
-      <div className={`knext ${needs ? 'need' : ''}`}>{needs && <span className="dotflag" />}{NEXT_STEP[app.state]}</div>
+      <div className="kchips"><Chip tone={tone(app.state)}>{STATE_LABEL[app.state]}</Chip>{app.on_hold && <Chip tone="warn">On hold</Chip>}{app.shortlist_rank && <Chip tone="ok">#{app.shortlist_rank} · {app.screening?.score}</Chip>}{!app.shortlist_rank && app.screening?.eligible && ['applied'].includes(app.state) && <Chip>Eligible · {app.screening.score}</Chip>}</div>
+      {iv && ['round1_scheduled', 'round2_scheduled', 'round1_done'].includes(app.state) && <div className="kmeta"><Icon name="cal" /> {iv.interviewer} · {iv.status === 'awaiting_interviewer' ? 'waiting for interviewer' : iv.status === 'awaiting_candidate' ? 'waiting for candidate' : slotLabel(iv.scheduled_at)}</div>}
+      <div className="kfoot">
+        <div className={`knext ${needs ? 'need' : ''}`}>{needs && <span className="dotflag" />}{NEXT_STEP[app.state]}</div>
+        {!moving && <DeleteCandidateButton app={app} />}
+      </div>
     </div>
   );
 }
@@ -72,8 +76,9 @@ export function KanbanBoard({ applications, onOpen, onBook }) {
       return;
     }
     if (col.key === 'interview') {
-      if (state === 'shortlisted') { if (paused) toast('Everything is paused. Switch the pause off to continue.'); else onBook(app, 1); return; }
-      if (!inInterviews) { toast('Shortlist this candidate first, then schedule the interview.'); onOpen(app.id); }
+      // Straight from Applied or from Shortlisted: pick the interviewer.
+      if (state === 'shortlisted' || state === 'applied') { if (paused) toast('Everything is paused. Switch the pause off to continue.'); else onBook(app, 1); return; }
+      if (!inInterviews) { toast('Open the candidate to change their step.'); onOpen(app.id); }
       return;
     }
     if (col.key === 'second') {

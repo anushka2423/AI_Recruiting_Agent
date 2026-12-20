@@ -4,52 +4,53 @@ import { useApplication, useAudit, useRole, useRun, useSettings } from '../../ap
 import { Gate } from '../../components/ui/Gate';
 import { Icon } from '../../components/ui/Icon';
 import { Chip } from '../../components/ui/Chip';
+import { useToast } from '../../components/ui/Toast';
 import { STATE_LABEL, tone } from '../../lib/constants';
 import { initials, slotLabel, timeAgo } from '../../lib/format';
 import { useBusy } from '../../lib/useBusy';
+import { latestInterview, slotLinkOf } from '../../lib/interviews';
+import { DecisionSummary } from '../interviews/DecisionSummary';
+import { FeedbackForm } from '../interviews/FeedbackForm';
 import { BookInterviewModal } from './BookInterviewModal';
 import { ResumeViewer } from './ResumeViewer';
 
 function Box({ title, children }) { return <div className="next"><h4>{title}</h4>{children}</div>; }
 const Note = ({ children }) => <p className="sub" style={{ margin: '0 0 12px' }}>{children}</p>;
 
-function FeedbackForm({ interview, criteria, onDone }) {
-  const run = useRun();
-  const [ratings, setRatings] = useState({});
-  const [notes, setNotes] = useState('');
-  const [file, setFile] = useState(null);
-  const [rec, setRec] = useState(null);
-  const [saving, guard] = useBusy();
-  const ready = rec && file && Object.keys(ratings).length >= Math.min(criteria.length, 3);
-  const submit = async () => {
-    const r = await guard(() => run(() => api.interviews.scorecard(interview.id, { ratings, notes, recommendation: rec, file }), 'Feedback saved.'));
-    if (r) onDone();
-  };
+/** What the shortlisting agent found: each must-have with the words from the resume, and the score. */
+function Screening({ app }) {
+  const sc = app.screening;
+  if (!sc) return null;
+  if (sc.status === 'unreadable') return <div className="box" style={{ marginTop: 12 }}><h4>Shortlisting agent</h4><p className="sub" style={{ margin: 0 }}>The resume text could not be read (it may be a scan). A person needs to read it.</p></div>;
   return (
-    <Box title="Add interview feedback">
-      <Note>With {interview.interviewer} · {slotLabel(interview.scheduled_at)}</Note>
-      {criteria.map((k) => (
-        <div className="row between" style={{ padding: '6px 0' }} key={k}>
-          <span style={{ fontSize: 14 }}>{k}</span>
-          <div className="rating" role="group" aria-label={`${k} rating`}>
-            {[1, 2, 3, 4, 5].map((n) => <button type="button" key={n} aria-pressed={ratings[k] === n} onClick={() => setRatings({ ...ratings, [k]: n })}>{n}</button>)}
-          </div>
-        </div>
-      ))}
-      <label className="f" style={{ marginTop: 8 }}>Interviewer note<textarea className="in" value={notes} onChange={(e) => setNotes(e.target.value)} placeholder="What stood out, concerns, open questions" /></label>
-      <label className="f" style={{ marginTop: 8 }}>Call write-up (required)
-        <input className="in" type="file" accept=".txt,.pdf,.doc,.docx" required disabled={saving} onChange={(e) => setFile(e.target.files?.[0] || null)} />
-        <span className="note">The write-up or transcript of the call, as a TXT, PDF or Word file. It is kept so the person deciding can read it.</span>
-      </label>
-      <div className="row between" style={{ marginTop: 12 }}>
-        <div className="seg" role="group" aria-label="Recommendation">
-          <button className="adv" aria-pressed={rec === 'advance'} onClick={() => setRec('advance')}>Move ahead</button>
-          <button className="rej" aria-pressed={rec === 'reject'} onClick={() => setRec('reject')}>Do not move ahead</button>
-        </div>
-        <button className="btn primary" disabled={!ready || saving} onClick={submit}>{saving ? 'Saving…' : 'Save feedback'}</button>
-      </div>
-    </Box>
+    <div className="box" style={{ marginTop: 12 }}>
+      <div className="row between"><h4 style={{ margin: 0 }}>Shortlisting agent</h4><Chip tone={sc.eligible ? 'ok' : 'warn'}>{sc.eligible ? `Eligible · score ${sc.score}` : 'Not eligible'}</Chip></div>
+      {sc.summary && <p className="sub" style={{ margin: '8px 0' }}>{sc.summary}</p>}
+      <ul style={{ margin: 0, paddingLeft: 18 }}>
+        {(sc.checks || []).map((c) => (
+          <li key={c.requirement} style={{ marginBottom: 6 }}>
+            <b>{c.met ? '✓' : '✗'} {c.requirement}</b>
+            {c.met ? <div className="note">“{c.evidence}”</div> : <div className="note">Not shown in the resume</div>}
+          </li>
+        ))}
+      </ul>
+    </div>
   );
+}
+
+/** What is happening with a booked interview before feedback: waiting for the interviewer, then for the candidate. */
+function Arranging({ iv, onBusy }) {
+  const run = useRun();
+  if (iv.status === 'awaiting_interviewer') {
+    return <Box title="Waiting for the interviewer"><Note>{iv.interviewer} needs to approve the times that were proposed automatically. The candidate is sent them once approved.</Note>
+      <ul style={{ margin: 0, paddingLeft: 18 }}>{iv.proposed_slots.map((t) => <li key={t}>{new Date(t).toLocaleString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}</li>)}</ul></Box>;
+  }
+  if (iv.status === 'awaiting_candidate') {
+    const link = slotLinkOf(iv.slot_token);
+    return <Box title="Waiting for the candidate"><Note>{iv.interviewer} approved the times and the candidate was sent them. If the email did not go out, share this link yourself.</Note>
+      <div className="row"><input className="in" readOnly value={link} style={{ marginTop: 0 }} onFocus={(e) => e.target.select()} /><button className="btn sm" onClick={() => run(async () => navigator.clipboard?.writeText(link), 'Link copied.')}>Copy</button></div></Box>;
+  }
+  return null;
 }
 
 function NextPanel({ app, criteria, paused, onBook, onClose }) {
@@ -61,11 +62,13 @@ function NextPanel({ app, criteria, paused, onBook, onClose }) {
   const name = app.candidate.full_name;
   const decline = (msg) => act(() => run(() => api.applications.decline(id), msg || `${name} declined. The email draft is waiting in Approvals.`));
   const move = (to, msg) => act(() => run(() => api.applications.move(id, to), msg));
-  const interview = (round) => [...(app.interviews || [])].filter((i) => i.round === round).sort((a, b) => b.scheduled_at.localeCompare(a.scheduled_at))[0];
+  const interview = (round) => latestInterview(app, round);
 
   switch (app.state) {
-    case 'applied':
     case 'screened_out':
+      return <Box title="Your next step"><Note>The agent found a must-have missing. If you disagree after reading the resume, move them back to Applied. You can also decline.</Note>
+        <div className="row"><button className="btn accent" disabled={busy} onClick={() => move('applied', `${name} moved back to Applied.`)}>{busy ? 'Working…' : 'Move back to Applied'}</button><button className="btn danger" disabled={busy} onClick={() => decline()}>Decline</button></div></Box>;
+    case 'applied':
       return <Box title="Your next step"><Note>Read the resume, then decide.</Note>
         <div className="row"><button className="btn accent" disabled={busy} onClick={() => move('shortlisted', `${name} shortlisted.`)}>{busy ? 'Working…' : 'Shortlist'}</button><button className="btn danger" disabled={busy} onClick={() => decline()}>Decline</button></div></Box>;
     case 'shortlisted':
@@ -73,10 +76,13 @@ function NextPanel({ app, criteria, paused, onBook, onClose }) {
         <div className="row"><button className="btn accent" disabled={paused} onClick={() => onBook(1)}><Icon name="cal" /> Schedule first interview</button><button className="btn danger" disabled={busy} onClick={() => decline()}>Decline</button></div></Box>;
     case 'round1_scheduled': {
       const iv = interview(1);
-      return iv ? <FeedbackForm interview={iv} criteria={criteria} onDone={onClose} /> : null;
+      if (!iv) return null;
+      return iv.status === 'scheduled' ? <FeedbackForm interview={iv} criteria={criteria} onDone={onClose} /> : <Arranging iv={iv} />;
     }
     case 'round1_done': {
-      const sc = interview(1)?.scorecard;
+      const iv1 = interview(1);
+      const sc = iv1?.scorecard;
+      const waiting = iv1?.decision_status === 'submitted'; // a decision is already waiting in Approvals
       const adv = sc?.recommendation === 'advance';
       const vals = Object.values(sc?.ratings || {});
       const avg = vals.length ? (vals.reduce((a, b) => a + b, 0) / vals.length).toFixed(1) : '–';
@@ -85,11 +91,13 @@ function NextPanel({ app, criteria, paused, onBook, onClose }) {
           <div className="row between"><Chip tone={adv ? 'ok' : 'bad'}>{adv ? 'Recommends: move ahead' : 'Recommends: do not move ahead'}</Chip><span className="note">Feedback average {avg}/5</span></div>
           {sc?.notes && <p style={{ fontSize: 14 }}>“{sc.notes}”</p>}
           {sc?.transcript && <p style={{ fontSize: 14 }}><button className="btn sm" onClick={async () => { const r = await run(() => api.interviews.transcriptUrl(interview(1).id)); if (r) window.open(r.url, '_blank', 'noopener'); }}><Icon name="upload" /> Read the call write-up</button> <span className="note">{sc.transcript.filename}</span></p>}
+          <DecisionSummary interview={iv1} />
+          {waiting ? <p className="note">This decision is waiting in Approvals. Approve it there, or leave it for the approver.</p> : (
           <Gate title="Needs your decision" sub={adv ? 'Approving moves them to the next step.' : 'Declining creates an email draft for your approval.'}>
             {adv
-              ? <><button className="btn" disabled={busy} onClick={() => decline()}>Decline instead</button><button className="btn accent" disabled={paused || busy} onClick={() => move('advanced', `${name} moved ahead.`)}>Approve: move ahead</button></>
+              ? <><button className="btn" disabled={busy} onClick={() => decline()}>Decline instead</button><button className="btn accent" disabled={paused || busy} onClick={() => onBook('advance2')}>Approve and book second interview</button></>
               : <><button className="btn" disabled={paused || busy} onClick={() => move('advanced', `${name} moved ahead.`)}>Move ahead instead</button><button className="btn accent" disabled={busy} onClick={() => decline()}>Decline</button></>}
-          </Gate>
+          </Gate>)}
         </Box>
       );
     }
@@ -98,8 +106,11 @@ function NextPanel({ app, criteria, paused, onBook, onClose }) {
         <button className="btn accent" disabled={paused} onClick={() => onBook(2)}><Icon name="cal" /> Schedule second interview</button></Box>;
     case 'round2_scheduled': {
       const iv = interview(2);
+      if (iv && iv.status !== 'completed' && iv.status !== 'scheduled') return <Arranging iv={iv} />;
+      if (iv?.status === 'scheduled') return <FeedbackForm interview={iv} criteria={criteria} onDone={onClose} />;
       return <Box title="Your decision">{iv && <Note>Second interview with {iv.interviewer} · {slotLabel(iv.scheduled_at)}.</Note>}
-        <div className="row"><button className="btn" disabled={busy} onClick={() => guard(() => run(() => api.applications.hold(id)))}>{app.on_hold ? 'Remove hold' : 'Hold'}</button><button className="btn danger" disabled={busy} onClick={() => decline()}>Decline</button><button className="btn accent" disabled={paused || busy} onClick={() => move('handed_to_humans', 'Passed to you to make an offer.')}>Move to offer stage</button></div>
+        {iv?.status === 'completed' && <DecisionSummary interview={iv} />}
+        <div className="row"><button className="btn" disabled={busy} onClick={() => guard(() => run(() => api.applications.hold(id)))}>{app.on_hold ? 'Remove hold' : 'Hold'}</button><button className="btn danger" disabled={busy} onClick={() => decline()}>Decline</button>{iv?.decision_status !== 'submitted' && <button className="btn accent" disabled={paused || busy} onClick={() => move('handed_to_humans', 'Passed to you to make an offer.')}>Move to offer stage</button>}</div>
         {app.on_hold && <p className="note" style={{ marginTop: 8 }}>On hold</p>}</Box>;
     }
     case 'handed_to_humans':
@@ -133,7 +144,7 @@ function Details({ app }) {
     <div className="box" style={{ marginTop: 12 }}>
       <h4>Contact details</h4>
       <p className="note" style={{ margin: '0 0 8px' }}>{reading ? 'Reading the resume…' : 'Read from the resume when it has them. You can edit them.'}</p>
-      <div className="grid2">
+      <div className="stack" style={{ gap: 0 }}>
         <label className="f">Email<input className="in" type="email" value={email} onChange={(e) => setEmail(e.target.value)} disabled={reading} /></label>
         <label className="f">Phone<input className="in" value={phone} onChange={(e) => setPhone(e.target.value)} disabled={reading} /></label>
       </div>
@@ -148,6 +159,7 @@ export function CandidateDrawer({ applicationId, onClose }) {
   const role = useRole(app?.role_id);
   const events = useAudit({ entityId: applicationId, limit: 50 });
   const paused = useSettings().data?.paused;
+  const toast = useToast();
   const [book, setBook] = useState(null);
   const [viewing, setViewing] = useState(false);
 
@@ -179,6 +191,7 @@ export function CandidateDrawer({ applicationId, onClose }) {
               {app.resume_path && <button className="btn sm" type="button" onClick={() => setViewing(true)}><Icon name="file" /> View resume</button>}
             </div>
             <NextPanel app={app} criteria={criteria} paused={paused} onBook={setBook} onClose={onClose} />
+            <Screening app={app} />
             <Details app={app} />
             {(app.answers?.length > 0 || app.cover_note) && (
               <div className="box" style={{ marginTop: 12 }}>
@@ -195,7 +208,11 @@ export function CandidateDrawer({ applicationId, onClose }) {
               </ul>
             </div>
             <p className="note" style={{ marginTop: 12 }}>People make every decision. The candidate can ask for a person to review.</p>
-            {book && <BookInterviewModal application={app} round={book} onClose={() => setBook(null)} onBooked={onClose} />}
+            {book === 'advance2'
+              ? <BookInterviewModal application={app} round={2} onClose={() => setBook(null)} onBooked={onClose} submitLabel="Approve and send for interviewer approval"
+                intro="Choose who will take the second interview. Approving moves the candidate ahead. Free times are picked automatically, the interviewer approves them first, then the candidate is sent the times to choose from."
+                beforeSubmit={async () => { try { await api.applications.move(app.id, 'advanced', 'Approved to move ahead'); return true; } catch (err) { toast(err.message || 'Could not move ahead.'); return false; } }} />
+              : book && <BookInterviewModal application={app} round={book} onClose={() => setBook(null)} onBooked={onClose} />}
             {viewing && <ResumeViewer application={app} onClose={() => setViewing(false)} />}
           </>
         )}

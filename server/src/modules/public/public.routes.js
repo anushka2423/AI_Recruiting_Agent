@@ -5,6 +5,7 @@ import { validate } from '../../middleware/validate.js';
 import { rateLimit } from '../../middleware/rateLimit.js';
 import { AppError } from '../../lib/errors.js';
 import { applyToJob, getPublicJob } from './public.service.js';
+import { chooseSlot, getSlotOffer } from '../interviews/interviews.service.js';
 
 /** Open to everyone, no sign-in. Mounted before the sign-in check. Keep this surface as small as possible. */
 export const publicRouter = Router();
@@ -48,3 +49,10 @@ publicRouter.post('/jobs/:id/apply',
     if (!req.file) throw new AppError(400, 'no_file', 'Please attach your resume.');
     res.status(201).json(await applyToJob(req.params.id, parsed.data, req.file));
   });
+
+/** The candidate's private interview link. The long random token in the address is the only key. */
+const tokenParam = z.object({ token: z.string().min(20).max(80).regex(/^[A-Za-z0-9_-]+$/) });
+const limit = rateLimit({ windowMs: 10 * 60_000, max: 60, message: 'Too many requests. Please wait a few minutes.' });
+publicRouter.get('/schedule/:token', limit, validate({ params: tokenParam }), async (req, res) => res.json(await getSlotOffer(req.params.token)));
+publicRouter.post('/schedule/:token', limit, validate({ params: tokenParam, body: z.object({ slot: z.string().datetime({ offset: true }) }) }),
+  async (req, res) => res.json(await chooseSlot(req.params.token, req.body.slot)));

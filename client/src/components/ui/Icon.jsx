@@ -8,6 +8,7 @@ const PATHS = {
   back: <path d="M19 12H5M11 6l-6 6 6 6" />,
   cal: <><rect x="3" y="5" width="18" height="16" rx="2" /><path d="M3 10h18M8 3v4M16 3v4" /></>,
   mail: <><rect x="3" y="5" width="18" height="14" rx="2" /><path d="M3 7l9 6 9-6" /></>,
+  trash: <><path d="M4 7h16M10 11v6M14 11v6" /><path d="M6 7l1 13h10l1-13M9 7V4h6v3" /></>,
   x: <path d="M6 6l12 12M18 6L6 18" />,
 };
 

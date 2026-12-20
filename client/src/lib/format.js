@@ -11,5 +11,6 @@ export function timeAgo(iso) {
 
 export const dayName = (iso) => new Date(iso).toLocaleDateString('en-GB', { weekday: 'short' });
 export const timeOf = (iso) => new Date(iso).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
-export const slotLabel = (iso) => `${dayName(iso)} ${timeOf(iso)}`;
+export const slotLabel = (iso) => (iso ? `${dayName(iso)} ${timeOf(iso)}` : 'Time not chosen yet');
+export const fullSlot = (iso) => new Date(iso).toLocaleString('en-GB', { weekday: 'long', day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' });
 export const splitLines = (text) => text.split('\n').map((s) => s.trim()).filter(Boolean);

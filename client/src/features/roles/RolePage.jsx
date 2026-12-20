@@ -13,9 +13,12 @@ import { KanbanBoard } from '../pipeline/KanbanBoard';
 import { JdPanel } from './jd/JdPanel';
 import { RoleHistory } from '../history/RoleHistory';
 import { QuestionsEditor } from './questions/QuestionsEditor';
+import { RunShortlisting } from './RunShortlisting';
 import { IntakeToggle } from './share/IntakeStatus';
 import { SharePanel } from './share/SharePanel';
+import { NotEligibleTab } from './NotEligibleTab';
 import { SelectedTab } from './SelectedTab';
+import { SourcingTab } from './SourcingTab';
 
 function ProgressTrack({ stage, onGo }) {
   return (
@@ -62,14 +65,16 @@ export function RolePage() {
       {(role) => {
         const all = appsQ.data || [];
         const selected = all.filter((a) => SELECTED_STATES.includes(a.state));
-        const apps = all.filter((a) => !SELECTED_STATES.includes(a.state)); // the board
+        const notEligible = all.filter((a) => a.state === 'screened_out');
+        const apps = all.filter((a) => !SELECTED_STATES.includes(a.state) && a.state !== 'screened_out'); // the board
         const needs = role.pendingApprovals.length + (role.applicationCounts.round1_done || 0);
         const stage = roleStage({ ...role, jdApproved: role.versions.some((v) => v.status === 'approved') });
-        const tabs = [['cands', `Candidates (${apps.length})`], ['jd', 'Job description'], ['questions', 'Applicant questions'], ['share', 'Share'], ['selected', `Selected (${selected.length})`], ['history', 'History']];
+        const tabs = [['cands', `Candidates (${apps.length})`], ['jd', 'Job description'], ['questions', 'Applicant questions'], ['sourcing', 'Find profiles'], ['share', 'Share'], ['selected', `Selected (${selected.length})`], ['noteligible', `Not eligible (${notEligible.length})`], ['history', 'History']];
         return (
           <>
             <div className="flowtop"><Link className="btn sm" to="/roles"><Icon name="back" /> All roles</Link></div>
             <PageHead over={`${role.team} · ${role.location}`} title={role.title} lede={`Owner: ${role.owner_name || '–'} · Opened ${timeAgo(role.created_at)}`}>
+              <RunShortlisting role={role} />
               <IntakeToggle role={role} />
             </PageHead>
             <ProgressTrack stage={stage} onGo={goStep} />
@@ -86,7 +91,9 @@ export function RolePage() {
               {tab === 'jd' && <JdTab role={role} />}
               {tab === 'selected' && <SelectedTab applications={selected} onOpen={open} />}
               {tab === 'questions' && <QuestionsEditor key={role.id} role={role} />}
+              {tab === 'sourcing' && <SourcingTab key={role.id} role={role} />}
               {tab === 'share' && <SharePanel role={role} version={role.versions.find((v) => v.status === 'approved')} />}
+              {tab === 'noteligible' && <NotEligibleTab applications={notEligible} onOpen={open} />}
               {tab === 'history' && <RoleHistory roleId={role.id} />}
             </div>
             {openId && <CandidateDrawer applicationId={openId} onClose={close} />}

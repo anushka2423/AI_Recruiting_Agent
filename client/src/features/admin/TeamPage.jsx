@@ -16,11 +16,11 @@ const makePassword = () => {
 function LevelPicker({ value, onChange, disabled }) {
   const toggle = (n) => onChange(value.includes(n) ? value.filter((x) => x !== n) : [...value, n].sort());
   return (
-    <fieldset className="f" style={{ border: 0, padding: 0, margin: 0 }}>
+    <fieldset className="f" style={{ border: 0, padding: 0, marginInline: 0, minWidth: 0 }}>
       <legend style={{ padding: 0 }}>Interview levels</legend>
-      <div className="row" style={{ marginTop: 6 }}>
+      <div className="row" style={{ marginTop: 8, gap: 24 }}>
         {[1, 2].map((n) => (
-          <label key={n} className="row" style={{ gap: 8 }}>
+          <label key={n} className="chk">
             <input type="checkbox" disabled={disabled} checked={value.includes(n)} onChange={() => toggle(n)} /> {LEVEL_LABEL[n]}
           </label>
         ))}
@@ -53,6 +53,9 @@ function EmployeeModal({ employee, designations, onClose }) {
   const [designationId, setDesignationId] = useState(employee?.designation?.id || null);
   const [levels, setLevels] = useState(employee?.interviewLevels || []);
   const [active, setActive] = useState(employee?.active ?? true);
+  const isAdminUser = employee?.role === 'admin';
+  const [appRole, setAppRole] = useState(employee?.role === 'interviewer' ? 'interviewer' : 'employee');
+  const [approvalAccess, setApprovalAccess] = useState(employee?.approvalAccess ?? false);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
 
@@ -62,8 +65,8 @@ function EmployeeModal({ employee, designations, onClose }) {
     setBusy(true);
     setError('');
     const r = editing
-      ? await run(() => api.admin.updateEmployee(employee.id, { fullName, designationId, interviewLevels: levels, active }), `${fullName} updated.`, { onError: fail })
-      : await run(() => api.admin.createEmployee({ fullName, email, password, designationId, interviewLevels: levels }), `${fullName} added. Share the password with them.`, { onError: fail });
+      ? await run(() => api.admin.updateEmployee(employee.id, { fullName, designationId, interviewLevels: levels, active, ...(isAdminUser ? {} : { appRole, approvalAccess }) }), `${fullName} updated.`, { onError: fail })
+      : await run(() => api.admin.createEmployee({ fullName, email, password, designationId, interviewLevels: levels, appRole, approvalAccess }), `${fullName} added. Share the password with them.`, { onError: fail });
     setBusy(false);
     if (r) onClose();
   };
@@ -92,9 +95,21 @@ function EmployeeModal({ employee, designations, onClose }) {
           </label>
         )}
         <DesignationSelect value={designationId} onChange={setDesignationId} designations={designations} disabled={busy} />
+        {!isAdminUser && (
+          <fieldset className="f" style={{ border: 0, padding: 0, marginInline: 0, minWidth: 0 }}>
+            <legend style={{ padding: 0 }}>Access</legend>
+            <div className="stack" style={{ marginTop: 10 }}>
+              <label className="chk"><input type="radio" name="access" disabled={busy} checked={appRole === 'employee'} onChange={() => setAppRole('employee')} /> Hiring team: sees and does everything except admin</label>
+              <label className="chk"><input type="radio" name="access" disabled={busy} checked={appRole === 'interviewer'} onChange={() => setAppRole('interviewer')} /> Interviewer: sees only the roles and interviews assigned to them</label>
+              {appRole === 'interviewer' && (
+                <label className="chk" style={{ marginLeft: 30 }}><input type="checkbox" disabled={busy} checked={approvalAccess} onChange={(e) => setApprovalAccess(e.target.checked)} /> Approval access: sees every role and interview, and can approve</label>
+              )}
+            </div>
+          </fieldset>
+        )}
         <LevelPicker value={levels} onChange={setLevels} disabled={busy} />
         {editing && (
-          <label className="row" style={{ gap: 8 }}>
+          <label className="chk">
             <input type="checkbox" checked={active} disabled={busy || self} onChange={(e) => setActive(e.target.checked)} />
             Can sign in{self && ' (you cannot switch off your own account)'}
           </label>
@@ -119,7 +134,7 @@ function EmployeesTab({ designations }) {
   return (
     <>
       <div className="row between" style={{ marginBottom: 12 }}>
-        <p className="sub" style={{ margin: 0 }}>Everyone here can sign in and do all the hiring work. Only admins see this page.</p>
+        <p className="sub" style={{ margin: 0, flex: '1 1 320px' }}>Hiring-team members do all the hiring work. Interviewers only see their own interviews, unless given approval access. Only admins see this page.</p>
         <button className="btn accent" onClick={() => setModal({})}>+ Add employee</button>
       </div>
       <QueryState query={q}>
@@ -133,7 +148,7 @@ function EmployeesTab({ designations }) {
                     <td><b>{p.fullName}</b><div className="note">{p.email}</div></td>
                     <td>{p.designation?.name || <span className="note">None yet</span>}</td>
                     <td>{p.interviewLevels.length ? p.interviewLevels.map((n) => LEVEL_LABEL[n]).join(', ') : <span className="note">Not an interviewer</span>}</td>
-                    <td><span className={`chip ${p.active ? 'ok' : 'bad'}`}>{p.role === 'admin' ? 'Admin' : p.active ? 'Active' : 'Switched off'}</span></td>
+                    <td><span className={`chip ${p.active ? 'ok' : 'bad'}`}>{p.role === 'admin' ? 'Admin' : p.active ? (p.role === 'interviewer' ? (p.approvalAccess ? 'Interviewer + approvals' : 'Interviewer') : 'Active') : 'Switched off'}</span></td>
                     <td style={{ textAlign: 'right' }}><button className="btn sm" onClick={() => setModal({ employee: p })}>Edit</button></td>
                   </tr>
                 ))}

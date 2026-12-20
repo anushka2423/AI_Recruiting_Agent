@@ -8,6 +8,7 @@ const NAV = [
   ['/', 'Home', true], ['/roles', 'Roles'], ['/approvals', 'Approvals'], ['/candidates', 'Candidates'],
   ['/interviews', 'Interviews'],
 ];
+const INTERVIEWER_NAV = [['/roles', 'Roles'], ['/interviews', 'Interviews']]; // interviewers see only what is assigned to them
 const ADMIN_NAV = [['/team', 'Team']]; // employees and designations: admins only
 
 const initials = (name = '') => name.split(' ').filter(Boolean).slice(0, 2).map((w) => w[0].toUpperCase()).join('') || '?';
@@ -29,7 +30,7 @@ function UserMenu({ user, isAdmin, onPassword, onSignOut }) {
       <button type="button" className="me" aria-haspopup="menu" aria-expanded={open} aria-label="Account menu" onClick={() => setOpen((o) => !o)}>{initials(user?.fullName)}</button>
       {open && (
         <div className="umenu-pop" role="menu">
-          <div className="umenu-who"><b>{user?.fullName}</b><span>{user?.email}</span><span className="chip" style={{ marginTop: 6 }}>{isAdmin ? 'Admin' : user?.designation?.name || 'Employee'}</span></div>
+          <div className="umenu-who"><b>{user?.fullName}</b><span>{user?.email}</span><span className="chip" style={{ marginTop: 6 }}>{isAdmin ? 'Admin' : user?.designation?.name || (restricted ? 'Interviewer' : 'Employee')}</span></div>
           <button type="button" role="menuitem" onClick={() => { setOpen(false); onPassword(); }}>Change password</button>
           <button type="button" role="menuitem" onClick={onSignOut}>Sign out</button>
         </div>
@@ -40,12 +41,12 @@ function UserMenu({ user, isAdmin, onPassword, onSignOut }) {
 
 export function AppShell() {
   const settings = useSettings();
-  const approvals = useApprovals();
-  const { user, isAdmin, logout } = useAuth();
+  const { user, isAdmin, restricted, logout } = useAuth();
+  const approvals = useApprovals(!restricted);
   const [pw, setPw] = useState(false);
   const paused = settings.data?.paused;
   const pending = approvals.data?.length || 0;
-  const items = isAdmin ? [...NAV, ...ADMIN_NAV] : NAV;
+  const items = restricted ? INTERVIEWER_NAV : isAdmin ? [...NAV, ...ADMIN_NAV] : NAV;
 
   return (
     <>
@@ -59,7 +60,7 @@ export function AppShell() {
               </NavLink>
             ))}
           </nav>
-          <Link className="pill solid" to="/new-role">+ New role</Link>
+          {!restricted && <Link className="pill solid" to="/new-role">+ New role</Link>}
           <UserMenu user={user} isAdmin={isAdmin} onPassword={() => setPw(true)} onSignOut={logout} />
         </div>
         {paused && <div className="banner" role="alert">Everything is paused. No emails, invites or job posts will go out until you switch this off.</div>}

@@ -4,6 +4,8 @@ import { requireAdmin } from '../../middleware/auth.js';
 import { validate } from '../../middleware/validate.js';
 import { TEAMS } from '../../domain/teams.js';
 import { questionsSchema } from '../../domain/questions.js';
+import { runShortlisting } from '../shortlist/shortlist.service.js';
+import { isRestricted } from '../../domain/access.js';
 import { createRole, getRole, listRoles, mustHaveSuggestions, questionSuggestions, setApplicationsOpen, saveQuestions, streamFirstDraft } from './roles.service.js';
 
 export const rolesRouter = Router();
@@ -26,14 +28,21 @@ const suggestSchema = z.object({
   experienceMax: years.default(0),
 });
 
-rolesRouter.get('/', async (_req, res) => res.json({ roles: await listRoles() }));
+rolesRouter.get('/', async (req, res) => res.json({ roles: await listRoles(req.user) }));
 rolesRouter.post('/', validate({ body: createSchema }), async (req, res) => res.status(201).json(await createRole(req.user, req.body)));
 rolesRouter.post('/suggest-must-haves', validate({ body: suggestSchema }), async (req, res) => res.json(await mustHaveSuggestions(req.body)));
-rolesRouter.get('/:id', validate({ params: idParam }), async (req, res) => res.json({ role: await getRole(req.params.id) }));
+rolesRouter.get('/:id', validate({ params: idParam }), async (req, res) => {
+  const role = await getRole(req.params.id);
+  // An interviewer sees the role and its job description, not what is waiting for approval.
+  res.json({ role: isRestricted(req.user) ? { ...role, pendingApprovals: [], applicationCounts: {}, applicationTotal: 0 } : role });
+});
 
 /** Admin only: stop or start taking applications. A role also stops by itself when it reaches its cap. */
 rolesRouter.put('/:id/applications', requireAdmin, validate({ params: idParam, body: z.object({ open: z.boolean() }) }),
   async (req, res) => res.json(await setApplicationsOpen(req.user, req.params.id, req.body.open)));
+
+/** Score new applicants against the must-haves and update who is shortlisted. Runs on its own after each application. */
+rolesRouter.post('/:id/shortlist/run', validate({ params: idParam }), async (req, res) => res.json(await runShortlisting(req.params.id)));
 
 rolesRouter.put('/:id/questions', validate({ params: idParam, body: z.object({ questions: questionsSchema }) }),
   async (req, res) => res.json({ questions: await saveQuestions(req.user, req.params.id, req.body.questions) }));

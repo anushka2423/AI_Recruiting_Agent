@@ -6,6 +6,8 @@ import { canTransition, DIRECT_MOVES } from '../../domain/applicationStates.js';
 import { nameFromFilename, safeFilename } from '../../utils/names.js';
 import { findContact, resumeText } from '../../utils/resumeContact.js';
 import { logEvent } from '../audit/audit.service.js';
+import { triggerShortlisting } from '../shortlist/shortlist.service.js';
+import { closeShortlistApprovals, requestShortlistApproval } from '../approvals/shortlistApproval.js';
 import { assertNotPaused } from '../settings/settings.service.js';
 
 const SELECT = '*, candidate:candidates(*), role:roles(id, title), interviews(*)';
@@ -64,6 +66,7 @@ export async function addResumes(user, roleId, files) {
     }
   }
   if (result.added.length) {
+    triggerShortlisting(roleId);
     await logEvent(user, {
       action: `Added ${result.added.length} resume${result.added.length > 1 ? 's' : ''} to ${role.title}`,
       reason: 'Added by a person', entityType: 'role', entityId: roleId, roleId, details: { names: result.added.map((a) => a.name) },
@@ -104,7 +107,9 @@ export async function moveApplication(user, id, to, reason = '') {
   const a = await getApplication(id);
   if (!canTransition(a.state, to)) throw new AppError(409, 'invalid_transition', `A candidate in "${a.state}" cannot move to "${to}".`);
   if (to === 'advanced' || to === 'handed_to_humans') await assertNotPaused();
-  const updated = await setState(id, { state: to });
+  const updated = await setState(id, { state: to, manual: true, shortlist_rank: null });
+  if (to === 'shortlisted') await requestShortlistApproval({ applicationId: id, roleId: a.role_id, name: a.candidate.full_name });
+  else await closeShortlistApprovals(id, 'rejected', `Moved to ${to.replaceAll('_', ' ')}`);
   await logEvent(user, {
     action: `Moved ${a.candidate.full_name} to ${to.replaceAll('_', ' ')} for ${a.role.title}`,
     reason: reason || 'You decided', entityType: 'application', entityId: id, roleId: a.role_id, details: { from: a.state, to },
@@ -130,6 +135,7 @@ export async function declineApplication(user, id, reason = '') {
     summary: `Decline email for ${a.candidate.full_name} (${a.role.title}).`,
   }));
   const updated = await setState(id, { state: 'rejected', previous_state: a.state });
+  await closeShortlistApprovals(id, 'rejected', 'Declined');
   await logEvent(user, {
     action: `Declined ${a.candidate.full_name} for ${a.role.title}; email waiting for approval`,
     reason: reason || 'You decided', entityType: 'application', entityId: id, roleId: a.role_id, details: { from: a.state },
@@ -169,4 +175,18 @@ export async function updateCandidate(user, applicationId, patch) {
   unwrap(await supabase().from('candidates').update(patch).eq('id', a.candidate_id));
   await logEvent(user, { action: `Updated details for ${a.candidate.full_name}`, reason: 'Edited by a person', entityType: 'candidate', entityId: a.candidate_id, roleId: a.role_id });
   return getApplication(applicationId);
+}
+
+/** Delete a candidate's application for good: the resume file, their interviews and approvals go with it. The candidate record goes too unless they applied for another role. */
+export async function deleteApplication(user, id) {
+  const a = await getApplication(id);
+  const sb = supabase();
+  if (a.resume_path) await sb.storage.from(env.RESUME_BUCKET).remove([a.resume_path]);
+  unwrap(await sb.from('applications').delete().eq('id', id));
+  const others = unwrap(await sb.from('applications').select('id').eq('candidate_id', a.candidate_id).limit(1));
+  if (!others.length) unwrap(await sb.from('candidates').delete().eq('id', a.candidate_id));
+  await logEvent(user, {
+    action: `Deleted ${a.candidate.full_name} from ${a.role.title}`, reason: 'Deleted by a person', entityType: 'application', entityId: id, roleId: a.role_id, details: { stateWas: a.state },
+  });
+  return { id };
 }

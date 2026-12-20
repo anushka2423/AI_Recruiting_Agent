@@ -14,6 +14,10 @@ export const api = {
     list: () => request('/roles'),
     get: (id) => request(`/roles/${id}`),
     create: (body) => request('/roles', { method: 'POST', body }),
+    sourcing: (id) => request(`/roles/${id}/sourcing`),
+    loadSourcing: (id) => request(`/roles/${id}/sourcing/load`, { method: 'POST' }),
+    screenSourcing: (id) => request(`/roles/${id}/sourcing/screen`, { method: 'POST' }),
+    runShortlisting: (id) => request(`/roles/${id}/shortlist/run`, { method: 'POST' }),
     setApplicationsOpen: (id, open) => request(`/roles/${id}/applications`, { method: 'PUT', body: { open } }),
     suggestMustHaves: (body) => request('/roles/suggest-must-haves', { method: 'POST', body }),
     uploadJd: (id, file) => {
@@ -40,6 +44,7 @@ export const api = {
     resumeUrl: (id) => request(`/applications/${id}/resume-url`),
     move: (id, to, reason) => request(`/applications/${id}/move`, { method: 'POST', body: { to, reason } }),
     decline: (id, reason) => request(`/applications/${id}/decline`, { method: 'POST', body: { reason } }),
+    remove: (id) => request(`/applications/${id}`, { method: 'DELETE' }),
     reopen: (id) => request(`/applications/${id}/reopen`, { method: 'POST' }),
     hold: (id) => request(`/applications/${id}/hold`, { method: 'POST' }),
     fillContact: (id) => request(`/applications/${id}/fill-contact`, { method: 'POST' }),
@@ -49,12 +54,19 @@ export const api = {
 
   interviews: {
     list: (range) => request('/interviews' + qs(range)),
+    pending: () => request('/interviews?pending=1'),
+    respond: (id, body) => request(`/interviews/${id}/respond`, { method: 'POST', body }),
+    aiDecide: (id, file) => {
+      const fd = new FormData();
+      if (file) fd.append('transcript', file);
+      return request(`/interviews/${id}/ai-decision`, { method: 'POST', formData: fd });
+    },
     scorecard: (id, { ratings, notes, recommendation, file }) => {
       const fd = new FormData();
       fd.append('ratings', JSON.stringify(ratings));
       fd.append('notes', notes);
       fd.append('recommendation', recommendation);
-      fd.append('transcript', file);
+      if (file) fd.append('transcript', file);
       return request(`/interviews/${id}/scorecard`, { method: 'POST', formData: fd });
     },
     transcriptUrl: (id) => request(`/interviews/${id}/transcript-url`),
@@ -92,7 +104,11 @@ export const api = {
     resetPassword: (id, password) => request(`/admin/employees/${id}/password`, { method: 'POST', body: { password } }),
   },
 
-  // Open to everyone: the public job page and the apply form.
+  // Open to everyone: the candidate's interview link, the public job page and the apply form.
+  schedule: {
+    get: (token) => request(`/public/schedule/${token}`),
+    choose: (token, slot) => request(`/public/schedule/${token}`, { method: 'POST', body: { slot } }),
+  },
   publicJobs: {
     get: (id) => request(`/public/jobs/${id}`),
     apply: (id, { fullName, email, phone, coverNote, consent, website, answers, source, file }) => {

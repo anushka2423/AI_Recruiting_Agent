@@ -5,6 +5,7 @@ import { AppError, notFound, unwrap } from '../../lib/errors.js';
 import { safeFilename } from '../../utils/names.js';
 import { logEvent } from '../audit/audit.service.js';
 import { checkAnswers, readQuestions } from '../../domain/questions.js';
+import { triggerShortlisting } from '../shortlist/shortlist.service.js';
 import { experienceText } from '../../domain/levels.js';
 
 const NOT_OPEN = () => notFound('This job');
@@ -97,5 +98,6 @@ export async function applyToJob(roleId, { fullName, email, phone, coverNote, an
     action: `${fullName} applied for ${role.title} on the careers page${source === 'linkedin' ? ' (from LinkedIn)' : ''}`, reason: 'Candidate applied', entityType: 'application',
     entityId: applicationId, roleId, details: { source: source === 'linkedin' ? 'LinkedIn' : 'Careers page' },
   });
+  triggerShortlisting(roleId);
   return { applied: true, title: role.title };
 }

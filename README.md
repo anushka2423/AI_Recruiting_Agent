@@ -7,7 +7,7 @@ A hiring workspace where people run the hiring loop (role brief, job description
 | Frontend | React 18 + Vite, React Router, TanStack Query |
 | Backend | Node.js 20+, Express 5, Zod validation |
 | Database and file storage | Supabase (Postgres, Storage) |
-| AI | OpenAI via the `openai` SDK (job descriptions, must-have and question suggestions). Optional: without a key the app uses plain templates |
+| AI | Claude (Sonnet 5.5) on Microsoft Foundry via the Anthropic SDK (job descriptions, must-have and question suggestions). Optional: without a key the app uses plain templates |
 
 > **Sign-in and roles.** Every page and API route needs a signed-in person, except the public job page (`/jobs/<role id>`) and its apply form. **Admins** can do everything, including adding employees, designations and interview levels (the Team page). **Employees** can do all the hiring work (roles, approvals, interviews, feedback) but cannot see or use the Team page. Create the first admin with `npm run create-admin -w server -- you@company.com "Your Name" "a-long-password"` after running migrations `0004` and `0005`.
 

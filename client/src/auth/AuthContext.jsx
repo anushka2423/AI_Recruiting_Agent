@@ -44,6 +44,6 @@ export function AuthProvider({ children }) {
     setStatus('out');
   }, [qc]);
 
-  const value = useMemo(() => ({ user, status, isAdmin: !!user?.isAdmin, login, logout }), [user, status, login, logout]);
+  const value = useMemo(() => ({ user, status, isAdmin: !!user?.isAdmin, restricted: !!user?.restricted, login, logout }), [user, status, login, logout]);
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }

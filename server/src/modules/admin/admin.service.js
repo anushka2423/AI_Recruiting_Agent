@@ -5,7 +5,7 @@ import { logEvent } from '../audit/audit.service.js';
 
 const employeeOf = (p) => ({
   id: p.id, fullName: p.full_name, email: p.email, role: p.app_role, active: p.active,
-  interviewLevels: p.interview_levels ?? [], designation: p.designation ?? null,
+  interviewLevels: p.interview_levels ?? [], designation: p.designation ?? null, approvalAccess: !!p.approval_access, meetLink: p.meet_link ?? null,
 });
 
 // ---------- designations ----------
@@ -61,7 +61,7 @@ async function getProfile(id) {
 }
 
 /** Creates the sign-in (Supabase Auth) and the profile together; if the second step fails the first is undone. */
-export async function createEmployee(user, { fullName, email, password, designationId, interviewLevels }) {
+export async function createEmployee(user, { fullName, email, password, designationId, interviewLevels, appRole = 'employee', approvalAccess = false }) {
   await assertDesignation(designationId);
   const sb = supabase();
   const { data, error } = await sb.auth.admin.createUser({ email, password, email_confirm: true, user_metadata: { full_name: fullName } });
@@ -70,8 +70,8 @@ export async function createEmployee(user, { fullName, email, password, designat
     throw new AppError(taken ? 409 : 400, taken ? 'email_taken' : 'create_failed', taken ? 'Someone with that email already has an account.' : error.message);
   }
   const { error: profileError } = await sb.from('profiles').insert({
-    id: data.user.id, full_name: fullName, email, app_role: 'employee',
-    designation_id: designationId ?? null, interview_levels: interviewLevels ?? [],
+    id: data.user.id, full_name: fullName, email, app_role: appRole,
+    designation_id: designationId ?? null, interview_levels: interviewLevels ?? [], approval_access: appRole === 'interviewer' && approvalAccess,
   });
   if (profileError) {
     await sb.auth.admin.deleteUser(data.user.id).catch(() => {});
@@ -90,6 +90,11 @@ export async function updateEmployee(user, id, patch) {
   if (patch.designationId !== undefined) update.designation_id = patch.designationId;
   if (patch.interviewLevels !== undefined) update.interview_levels = patch.interviewLevels;
   if (patch.active !== undefined) update.active = patch.active;
+  if ((patch.appRole !== undefined || patch.approvalAccess !== undefined) && current.app_role === 'admin') throw new AppError(409, 'admin_fixed', 'An admin\'s access cannot be changed here.');
+  if (patch.meetLink !== undefined) update.meet_link = patch.meetLink;
+  if (patch.appRole !== undefined) update.app_role = patch.appRole;
+  const nextRole = patch.appRole ?? current.app_role;
+  if (patch.approvalAccess !== undefined || patch.appRole !== undefined) update.approval_access = nextRole === 'interviewer' && (patch.approvalAccess ?? current.approval_access);
   unwrap(await supabase().from('profiles').update(update).eq('id', id));
   clearAuthCache(id); // switching someone off or changing their details takes effect straight away
   const parts = [];
@@ -97,6 +102,7 @@ export async function updateEmployee(user, id, patch) {
   if (patch.interviewLevels !== undefined) parts.push('interview levels');
   if (patch.active !== undefined) parts.push(patch.active ? 'switched on' : 'switched off');
   if (patch.fullName !== undefined) parts.push('name');
+  if (patch.appRole !== undefined || patch.approvalAccess !== undefined) parts.push('access');
   await logEvent(user, { action: `Updated ${current.full_name} (${parts.join(', ')})`, reason: 'Set up by an admin', entityType: 'profile', entityId: id });
   return employeeOf(await getProfile(id));
 }

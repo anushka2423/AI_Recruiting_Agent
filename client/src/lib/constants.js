@@ -1,7 +1,7 @@
 /** Plain-language labels for the database states. The database keeps the PRD's names; the UI speaks to HR. */
 export const STATE_LABEL = {
   applied: 'Applied',
-  screened_out: 'Set aside',
+  screened_out: 'Not eligible',
   shortlisted: 'Shortlisted',
   round1_scheduled: 'First interview booked',
   round1_done: 'First interview done',
@@ -13,7 +13,7 @@ export const STATE_LABEL = {
 
 export const NEXT_STEP = {
   applied: 'Decide whether to shortlist',
-  screened_out: 'Review or decline',
+  screened_out: 'Missing a must-have',
   shortlisted: 'Book first interview',
   round1_scheduled: 'Add interview feedback',
   round1_done: 'Your decision is needed',
@@ -25,7 +25,7 @@ export const NEXT_STEP = {
 
 /** Kanban columns -> the states that live in them. */
 export const KANBAN = [
-  { key: 'applied', title: 'Applied', sub: 'Decide who to shortlist', dot: 'var(--ink-4)', states: ['applied', 'screened_out'], hint: 'Drop to move back to Applied' },
+  { key: 'applied', title: 'Applied', sub: 'Decide who to shortlist', dot: 'var(--ink-4)', states: ['applied'], hint: 'Drop to move back to Applied' },
   { key: 'shortlisted', title: 'Shortlisted', sub: 'Ready to book', dot: 'var(--accent)', states: ['shortlisted'], hint: 'Drop to shortlist' },
   { key: 'interview', title: 'First interview', sub: 'Interviews and feedback', dot: 'var(--ink)', states: ['round1_scheduled', 'round1_done'], hint: 'Drop to book a first interview' },
   { key: 'second', title: 'Second round', sub: 'Schedule and hold the second interview', dot: 'var(--ok)', states: ['advanced', 'round2_scheduled'], hint: 'Needs interview feedback and your approval' },

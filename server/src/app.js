@@ -2,7 +2,7 @@ import express from 'express';
 import cors from 'cors';
 import helmet from 'helmet';
 import { env } from './config/env.js';
-import { authenticate, requireAdmin } from './middleware/auth.js';
+import { authenticate, requireAdmin, requireApprover, scopeInterviewer } from './middleware/auth.js';
 import { errorHandler, notFoundHandler } from './middleware/errorHandler.js';
 import { healthRouter } from './modules/health/health.routes.js';
 import { aiRouter } from './modules/ai/ai.routes.js';
@@ -17,6 +17,7 @@ import { dashboardRouter } from './modules/dashboard/dashboard.routes.js';
 import { authPublicRouter, authRouter } from './modules/auth/auth.routes.js';
 import { adminRouter } from './modules/admin/admin.routes.js';
 import { teamRouter } from './modules/team/team.routes.js';
+import { sourcingRouter } from './modules/sourcing/sourcing.routes.js';
 import { publicRouter } from './modules/public/public.routes.js';
 
 /** `authenticate` can be swapped in tests; the real one checks a Supabase session and the person's profile. */
@@ -36,6 +37,7 @@ export function createApp({ authenticate: auth = authenticate } = {}) {
 
   // Everything below needs a signed-in person (admin or employee).
   api.use(auth);
+  api.use(scopeInterviewer); // interviewers without approval access reach only their own interviews
   api.use('/auth', authRouter);
   api.use('/team', teamRouter);
   // Admin only: employees and designations.
@@ -45,8 +47,9 @@ export function createApp({ authenticate: auth = authenticate } = {}) {
   api.use('/dashboard', dashboardRouter);
   api.use('/settings', settingsRouter);
   api.use('/audit', auditRouter);
-  api.use('/approvals', approvalsRouter);
+  api.use('/approvals', requireApprover, approvalsRouter);
   api.use('/roles', roleApplicationsRouter);
+  api.use('/roles', sourcingRouter);
   api.use('/roles', rolesRouter);
   api.use('/', jdRouter);
   api.use('/applications', applicationInterviewsRouter);

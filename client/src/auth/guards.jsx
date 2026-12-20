@@ -16,3 +16,9 @@ export function RequireAdmin() {
   const { isAdmin } = useAuth();
   return isAdmin ? <Outlet /> : <Navigate to="/" replace />;
 }
+
+/** Hiring-team screens. Interviewers without approval access only see their own interviews, so they are sent there. */
+export function RequireStaff() {
+  const { restricted } = useAuth();
+  return restricted ? <Navigate to="/interviews" replace /> : <Outlet />;
+}

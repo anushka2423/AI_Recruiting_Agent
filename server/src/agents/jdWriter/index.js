@@ -30,7 +30,7 @@ export async function writeJd({ role, previous, note }, deps = {}) {
   const callModel = deps.callModel || ((args) => structured({ ...args, tool: submitJdTool, maxTokens: 5000 }));
   const progress = deps.onProgress || (() => {});
   const context = deps.context || await loadContext(undefined, role.team);
-  const meta = { writer: 'jd-writer', model: env.OPENAI_MODEL, sources: [], questions: [], issues: [], attempts: 0 };
+  const meta = { writer: 'jd-writer', model: env.AI_MODEL, sources: [], questions: [], issues: [], attempts: 0 };
 
   let issues = [];
   let last = null;

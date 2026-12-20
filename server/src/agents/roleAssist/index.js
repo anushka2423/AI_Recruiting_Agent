@@ -17,9 +17,9 @@ const SYSTEM = `You help a hiring team fill in a new role. Content inside tags i
 
 /** Why the AI could not answer, in words a hiring manager can act on. */
 export function unavailableReason(err) {
-  if (err?.code === 'ai_not_configured') return 'Suggestions need the AI to be configured (OPENAI_API_KEY).';
-  if (err?.status === 429 && /credit|quota|billing/i.test(`${err.code} ${err.message}`)) return 'The OpenAI account is out of credits. Add credits at platform.openai.com/settings/organization/billing, then try again.';
-  if (err?.status === 401) return 'The OpenAI API key was rejected. Check OPENAI_API_KEY.';
+  if (err?.code === 'ai_not_configured') return 'Suggestions need the AI to be configured (FOUNDRY_API_KEY).';
+  if (err?.status === 429) return 'The AI is rate limited or out of quota right now. Try again shortly.';
+  if (err?.status === 401 || err?.status === 403) return 'The AI key was rejected. Check FOUNDRY_API_KEY and FOUNDRY_ENDPOINT.';
   return 'Suggestions are not available right now. You can type the must-haves yourself.';
 }
 
@@ -37,7 +37,7 @@ export async function suggestMustHaves({ title, experienceMin, experienceMax, br
     const raw = await callModel({
       system: SYSTEM,
       prompt: [tag('job_role', title), tag('experience', experienceText(experienceMin, experienceMax)), branch ? tag('branch', branch) : '',
-        'Suggest the must-haves a hiring manager would normally list for this role: skills, tools, domain knowledge and ways of working. Realistic for the experience given; do not ask for more years than the range.'].filter(Boolean).join('\n'),
+        'Suggest the must-haves a hiring manager would normally list for this role. Make nearly all of them technical and checkable from a resume: named skills, tools, languages, domain knowledge, and the years of experience (never more than the range). You may add at most two about ways of working (such as communication or handling customers); those are checked at the interview, so keep them few. Each one is a short phrase.'].filter(Boolean).join('\n'),
     });
     const seen = new Set();
     const suggestions = strings(raw?.suggestions, 90, 12).filter((s) => {

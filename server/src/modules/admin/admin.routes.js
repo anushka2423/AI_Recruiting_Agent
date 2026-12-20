@@ -30,11 +30,12 @@ adminRouter.post('/employees', validate({
   body: z.object({
     fullName: name, email: z.string().trim().toLowerCase().email(), password,
     designationId: uuid.nullable().optional(), interviewLevels: levels.default([]),
+    appRole: z.enum(['employee', 'interviewer']).default('employee'), approvalAccess: z.boolean().default(false),
   }),
 }), async (req, res) => res.status(201).json({ employee: await svc.createEmployee(req.user, req.body) }));
 adminRouter.patch('/employees/:id', validate({
   params: idParam,
-  body: z.object({ fullName: name.optional(), designationId: uuid.nullable().optional(), interviewLevels: levels.optional(), active: z.boolean().optional() })
+  body: z.object({ fullName: name.optional(), designationId: uuid.nullable().optional(), interviewLevels: levels.optional(), appRole: z.enum(['employee', 'interviewer']).optional(), approvalAccess: z.boolean().optional(), active: z.boolean().optional() })
     .refine((b) => Object.keys(b).length > 0, 'Nothing to update'),
 }), async (req, res) => res.json({ employee: await svc.updateEmployee(req.user, req.params.id, req.body) }));
 adminRouter.post('/employees/:id/password', validate({ params: idParam, body: z.object({ password }) }), async (req, res) => {

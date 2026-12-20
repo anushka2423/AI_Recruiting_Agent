@@ -4,7 +4,7 @@ import { env, supabaseConfigured, aiConfigured } from './config/env.js';
 const server = createApp().listen(env.PORT, () => {
   console.log(`API listening on http://localhost:${env.PORT}`);
   console.log(`  Supabase: ${supabaseConfigured ? 'configured' : 'NOT configured (set SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY)'}`);
-  console.log(`  AI:       ${aiConfigured ? 'configured (OpenAI)' : 'not configured (set OPENAI_API_KEY; job descriptions fall back to a plain template)'}`);
+  console.log(`  AI:       ${aiConfigured ? 'configured (Claude on Foundry)' : 'not configured (set FOUNDRY_API_KEY; job descriptions fall back to a plain template)'}`);
 });
 
 server.on('error', (err) => {

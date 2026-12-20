@@ -4,14 +4,6 @@ import { useParams, useSearchParams } from 'react-router-dom';
 import { api } from '../../api/endpoints';
 import { Working } from '../../components/ui/Working';
 
-// Earliest selectable date: tomorrow (local time), so only future dates are allowed.
-const tomorrow = () => {
-  const d = new Date();
-  d.setDate(d.getDate() + 1);
-  const pad = (n) => String(n).padStart(2, '0');
-  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
-};
-
 const List = ({ title, items }) => (items?.length ? (
   <section className="pub-sec"><h3>{title}</h3><ul>{items.map((t, i) => <li key={i}>{t}</li>)}</ul></section>
 ) : null);
@@ -22,7 +14,7 @@ function Question({ q, value, onChange, disabled, error }) {
   const label = <span>{q.prompt}{!q.required && <span className="note"> (optional)</span>}</span>;
   let control;
   if (q.kind === 'long') control = <textarea id={id} className="in" rows={4} maxLength={2000} required={q.required} disabled={disabled} value={value} onChange={(e) => onChange(e.target.value)} />;
-  else if (q.kind === 'date') control = <input id={id} className="in" type="date" min={tomorrow()} required={q.required} disabled={disabled} value={value} onChange={(e) => onChange(e.target.value)} />;
+  else if (q.kind === 'date') control = <input id={id} className="in" type="date" required={q.required} disabled={disabled} value={value} onChange={(e) => onChange(e.target.value)} />;
   else if (q.kind === 'yes_no') {
     const options = ['Yes', 'No'];
     control = (

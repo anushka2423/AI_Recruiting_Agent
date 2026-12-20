@@ -3,13 +3,19 @@ import { useInterviews } from '../../api/hooks';
 import { PageHead } from '../../components/layout/PageHead';
 import { QueryState } from '../../components/ui/Working';
 import { timeOf } from '../../lib/format';
+import { useAuth } from '../../auth/AuthContext';
 import { CandidateDrawer } from '../pipeline/CandidateDrawer';
+import { InterviewFeedbackDrawer } from './InterviewFeedbackDrawer';
+import { PendingInterviews } from './PendingInterviews';
 
 const startOfWeek = (d) => { const x = new Date(d); const day = (x.getDay() + 6) % 7; x.setDate(x.getDate() - day); x.setHours(0, 0, 0, 0); return x; };
 
 export function InterviewsPage() {
   const [offset, setOffset] = useState(0);
   const [open, setOpen] = useState(null);
+  const { user, restricted } = useAuth();
+  // Interviewers act on their own interviews in a small view; the hiring team uses the full candidate view.
+  const mineOnly = (i) => restricted || i.interviewer_id === user?.id;
   const start = useMemo(() => { const s = startOfWeek(new Date()); s.setDate(s.getDate() + offset * 7); return s; }, [offset]);
   const end = useMemo(() => { const e = new Date(start); e.setDate(e.getDate() + 7); return e; }, [start]);
   const q = useInterviews({ from: start.toISOString(), to: end.toISOString() });
@@ -18,12 +24,13 @@ export function InterviewsPage() {
 
   return (
     <>
-      <PageHead over="First and second interviews" title="Interviews" lede="Interviews your team has arranged. Open one to add feedback.">
+      <PageHead over="First and second interviews" title="Interviews" lede={restricted ? 'Your interviews. Approve times, then give feedback after the call.' : 'Interviews your team has arranged. Open one to add feedback.'}>
         <button className="btn sm" onClick={() => setOffset(offset - 1)}>Previous week</button>
         <button className="btn sm" onClick={() => setOffset(0)} disabled={offset === 0}>This week</button>
         <button className="btn sm" onClick={() => setOffset(offset + 1)}>Next week</button>
       </PageHead>
-      <p className="note">{label}</p>
+      <PendingInterviews onOpen={(i) => setOpen(i)} />
+      <p className="weeklabel">{label}</p>
       <QueryState query={q}>
         {(items) => (
           <div className="sec week">
@@ -35,7 +42,7 @@ export function InterviewsPage() {
                   {mine.map((i) => {
                     const done = i.status === 'completed';
                     return (
-                      <button key={i.id} className="ev2" style={{ display: 'block', width: '100%', textAlign: 'left', font: 'inherit', cursor: 'pointer' }} onClick={() => setOpen(i.application.id)}>
+                      <button key={i.id} className="ev2" style={{ display: 'block', width: '100%', textAlign: 'left', font: 'inherit', cursor: 'pointer' }} onClick={() => setOpen(i)}>
                         <span className="t">{timeOf(i.scheduled_at)}</span> · {i.application.candidate.full_name}
                         <small>{i.application.role.title} · {i.interviewer}</small>
                         <span className={`chip ${done ? 'ok' : 'warn'}`}>{i.round === 1 ? 'First' : 'Second'} interview · {done ? 'Feedback in' : 'Feedback due'}</span>
@@ -49,11 +56,13 @@ export function InterviewsPage() {
           </div>
         )}
       </QueryState>
-      <div className="sec cols">
+      {!restricted && <div className="sec cols">
         <div className="card"><h2>Recording</h2><p className="sub">Record and write up calls only after telling the candidate, in the invite and at the start of the call.</p></div>
-        <div className="card"><h2>Coming later</h2><p className="sub">Checking calendars, offering time slots, sending invites and reminders are not part of this version. Arrange interviews as you do today and record them here.</p></div>
-      </div>
-      {open && <CandidateDrawer applicationId={open} onClose={() => setOpen(null)} />}
+        <div className="card"><h2>How booking works</h2><p className="sub">Choose an interviewer on a shortlisted candidate. Free times are proposed automatically, the interviewer approves them, and the candidate is then sent the times to choose from.</p></div>
+      </div>}
+      {open && (mineOnly(open)
+        ? <InterviewFeedbackDrawer interview={open} onClose={() => setOpen(null)} />
+        : <CandidateDrawer applicationId={open.application.id} onClose={() => setOpen(null)} />)}
     </>
   );
 }

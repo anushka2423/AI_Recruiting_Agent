@@ -1,0 +1,35 @@
+FIRST INTERVIEW WRITE-UP
+Candidate: ishita
+Role: Forward Deployed Engineer (Junior, 1-3 years)
+Interviewer: anushka
+Round: First interview (45 minutes, Microsoft Teams)
+Date: Monday, 21 December 2026
+
+1. INTRODUCTION
+Ishita said she has about 3 years of experience but found it hard to describe what she personally built. Most answers started with "we" and she could not say which parts were her own work. His reason for moving was that she wants a higher salary.
+
+2. TECHNICAL DISCUSSION
+Python: She said she uses Python every day but could only describe scripts that call existing libraries. When asked how she would handle a failed run halfway through a data load, she did not have an answer and said someone else on her team handled that.
+
+SQL and data modeling: I asked her to write a query for total orders per customer. She wrote a query without a GROUP BY and needed two hints to fix it. When asked to design tables for orders and customers, she put everything in a single table and did not see a problem with repeated customer details.
+
+3. CUSTOMER SCENARIO
+Scenario: A customer says the dashboard numbers are wrong. Ishita said she would check the code first and tell the customer it will be fixed. She did not ask the customer what they were comparing against. When asked how she would explain a technical cause to a non-technical manager, she said she would send the customer to the documentation.
+
+4. OWNERSHIP
+She could not give an example of taking a problem from start to finish. His example was a task she handed to a colleague when it became difficult.
+
+5. CANDIDATE QUESTIONS
+She asked about working hours and how many leaves are allowed. She had no questions about the role or the customers.
+
+6. STRENGTHS
+- Polite and punctual.
+- Willing to learn.
+
+7. CONCERNS
+- SQL and data modeling are below the level needed for the role.
+- Weak customer communication and no clear sense of ownership.
+- Could not explain her own contributions.
+
+8. INTERVIEWER RECOMMENDATION
+Do not move ahead. Does not meet the SQL and data modeling, customer communication or ownership must-haves.
