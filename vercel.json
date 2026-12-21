@@ -14,11 +14,22 @@
   "rewrites": [
     {
       "source": "/api/(.*)",
-      "destination": { "service": "server" }
+      "destination": {
+        "service": "server"
+      }
+    },
+    {
+      "source": "/((?!api/)(?!.*\\.[A-Za-z0-9]+$).*)",
+      "destination": {
+        "service": "client",
+        "path": "/index.html"
+      }
     },
     {
       "source": "/(.*)",
-      "destination": { "service": "client" }
+      "destination": {
+        "service": "client"
+      }
     }
   ]
 }
