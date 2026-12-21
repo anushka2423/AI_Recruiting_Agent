@@ -22,8 +22,12 @@ test('level comes from the minimum years, and experience reads well', () => {
 test('creating a role needs a branch, a sensible experience range and must-haves', async () => {
   const bad = await request(app).post('/api/roles').send({ title: 'Engineer', branch: 'Nowhere', experienceMin: 5, experienceMax: 2, location: 'Gurugram', mustHaves: 'Node' }).expect(400);
   assert.ok(bad.body.error.details.branch);
-  const order = await request(app).post('/api/roles').send({ title: 'Engineer', branch: 'Pragyaa', experienceMin: 5, experienceMax: 2, location: 'Gurugram', mustHaves: 'Node' }).expect(400);
+  const who = '11111111-1111-4111-8111-111111111111';
+  const order = await request(app).post('/api/roles').send({ title: 'Engineer', branch: 'Pragyaa', experienceMin: 5, experienceMax: 2, location: 'Gurugram', mustHaves: 'Node', interviewer1Id: who, interviewer2Id: who }).expect(400);
   assert.ok(order.body.error.details.experienceMax);
+  // HR must pick who takes each interview (the same person may take both).
+  const noone = await request(app).post('/api/roles').send({ title: 'Engineer', branch: 'Pragyaa', experienceMin: 1, experienceMax: 2, location: 'Gurugram', mustHaves: 'Node' }).expect(400);
+  assert.ok(noone.body.error.details.interviewer1Id && noone.body.error.details.interviewer2Id);
 });
 
 test('question suggestions and saving validate their input', async () => {

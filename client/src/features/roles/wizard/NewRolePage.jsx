@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { api } from '../../../api/endpoints';
-import { useRole, useRun } from '../../../api/hooks';
+import { useDesignationNames, useInterviewers, useRole, useRun } from '../../../api/hooks';
 import { TEAMS as BRANCHES } from '../../../lib/constants';
 import { Icon } from '../../../components/ui/Icon';
 import { Working } from '../../../components/ui/Working';
@@ -28,7 +28,11 @@ const splitList = (text) => text.split(',').map((s) => s.trim()).filter(Boolean)
 
 function RoleForm({ onCreated }) {
   const run = useRun();
-  const [f, setF] = useState({ title: '', branch: '', experienceMin: '', experienceMax: '', location: '', mustHaves: '' });
+  const [f, setF] = useState({ title: '', branch: '', experienceMin: '', experienceMax: '', location: '', mustHaves: '', interviewer1Id: '', interviewer2Id: '' });
+  const [same, setSame] = useState(false); // one person takes both interviews
+  const designations = useDesignationNames().data || [];
+  const people = useInterviewers().data || [];
+  const isNew = f.title.trim().length >= 2 && !designations.some((d) => d.name.toLowerCase() === f.title.trim().toLowerCase());
   const [busy, setBusy] = useState(false);
   const [hints, setHints] = useState(null); // { suggestions, unavailable }
   const [suggesting, setSuggesting] = useState(false);
@@ -43,6 +47,8 @@ function RoleForm({ onCreated }) {
     setSuggesting(false);
     if (r) setHints(r);
   };
+  const pickFirst = (e) => setF((x) => ({ ...x, interviewer1Id: e.target.value, ...(same ? { interviewer2Id: e.target.value } : {}) }));
+  const toggleSame = (e) => { setSame(e.target.checked); if (e.target.checked) setF((x) => ({ ...x, interviewer2Id: x.interviewer1Id })); };
   const toggle = (s) => setF((x) => {
     const list = splitList(x.mustHaves);
     const next = list.some((t) => t.toLowerCase() === s.toLowerCase()) ? list.filter((t) => t.toLowerCase() !== s.toLowerCase()) : [...list, s];
@@ -59,12 +65,16 @@ function RoleForm({ onCreated }) {
 
   return (
     <div className="card">
-      <div className="row between"><h2>About the role</h2><span className="chip">5 short questions</span></div>
+      <div className="row between"><h2>About the role</h2><span className="chip">A few short questions</span></div>
       <p className="sub">Filled in by the person hiring or the team manager.</p>
       <form className="stack" onSubmit={submit} style={{ marginTop: 20 }} aria-busy={busy}>
         <fieldset disabled={busy} style={{ border: 0, padding: 0, margin: 0, minWidth: 0, display: 'grid', gap: 16 }}>
           <div className="grid2">
-            <label className="f">Job role<input className="in" required minLength={2} maxLength={120} placeholder="e.g. Backend Engineer" value={f.title} onChange={set('title')} /></label>
+            <label className="f">Job role (designation)
+              <input className="in" required minLength={2} maxLength={120} list="designation-list" placeholder="Pick one or type a new designation" value={f.title} onChange={set('title')} />
+              <datalist id="designation-list">{designations.map((d) => <option key={d.id} value={d.name} />)}</datalist>
+              {isNew && <span className="note">New designation. It will be added to the list when you save.</span>}
+            </label>
             <label className="f">Company branch
               <select className="in" required value={f.branch} onChange={set('branch')}>
                 <option value="" disabled>Choose a branch</option>
@@ -97,6 +107,22 @@ function RoleForm({ onCreated }) {
               </div>
             )}
           </div>
+          <div className="grid2">
+            <label className="f">First interview taken by
+              <select className="in" required value={f.interviewer1Id} onChange={pickFirst}>
+                <option value="" disabled>Choose an interviewer</option>
+                {people.map((p) => <option key={p.id} value={p.id}>{p.name}{p.designation ? ` · ${p.designation}` : ''}</option>)}
+              </select>
+            </label>
+            <label className="f">Second interview taken by
+              <select className="in" required disabled={same} value={f.interviewer2Id} onChange={set('interviewer2Id')}>
+                <option value="" disabled>Choose an interviewer</option>
+                {people.map((p) => <option key={p.id} value={p.id}>{p.name}{p.designation ? ` · ${p.designation}` : ''}</option>)}
+              </select>
+            </label>
+          </div>
+          <label className="chk"><input type="checkbox" checked={same} onChange={toggleSame} /> The same person takes both interviews</label>
+          {!people.length && <p className="note">No one is set up as an interviewer yet. An admin can add this on the Team page.</p>}
           <div className="row between"><span className="note">Anything missing? We will ask you, never guess.</span><button className="btn primary" type="submit" disabled={busy}><Icon name="arrow" /> {busy ? 'Saving…' : 'Save and continue'}</button></div>
         </fieldset>
       </form>

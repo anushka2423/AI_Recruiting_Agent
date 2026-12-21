@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { supabase } from '../../lib/supabase.js';
-import { notFound, unwrap } from '../../lib/errors.js';
+import { AppError, notFound, unwrap } from '../../lib/errors.js';
 import { roundCount } from '../public/public.service.js';
 import { logEvent } from '../audit/audit.service.js';
 import { writeJd } from '../../agents/jdWriter/index.js';
@@ -69,9 +69,22 @@ export async function getRole(id) {
  * writer and the profile finder keep working as before.
  */
 export async function createRole(user, input) {
-  const role = unwrap(await supabase().from('roles').insert({
+  const sb = supabase();
+  // HR picks who takes each interview. One person can take both.
+  const people = unwrap(await sb.from('profiles').select('id, active').in('id', [...new Set([input.interviewer1Id, input.interviewer2Id])]));
+  for (const id of [input.interviewer1Id, input.interviewer2Id]) {
+    if (!people.some((p) => p.id === id && p.active)) throw new AppError(400, 'bad_interviewer', 'Pick the interviewers from the list.');
+  }
+  // A job role that is not yet a designation is added to the list, so it can be reused next time.
+  const known = unwrap(await sb.from('designations').select('id, name'));
+  if (!known.some((d) => d.name.trim().toLowerCase() === input.title.trim().toLowerCase())) {
+    const made = await sb.from('designations').insert({ name: input.title.trim() }).select('id').single();
+    if (!made.error) await logEvent(user, { action: `Created the designation ${input.title.trim()}`, reason: 'Added while creating a role', entityType: 'designation', entityId: made.data.id });
+  }
+  const role = unwrap(await sb.from('roles').insert({
     title: input.title, team: input.branch, level: levelFromYears(input.experienceMin),
     experience_min: input.experienceMin, experience_max: input.experienceMax, location: input.location, must_haves: input.mustHaves,
+    interviewer1_id: input.interviewer1Id, interviewer2_id: input.interviewer2Id,
   }).select().single());
   await logEvent(user, { action: `Created the role ${role.title}`, reason: 'New role', entityType: 'role', entityId: role.id, roleId: role.id });
   return { role };

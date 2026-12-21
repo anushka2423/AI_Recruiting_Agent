@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { AppError } from '../lib/errors.js';
 import { hasProtectedTerm } from './fairness.js';
+import { dateProblem } from './answerCheck.js';
 
 export const KINDS = ['short', 'long', 'yes_no', 'date'];
 
@@ -45,6 +46,7 @@ export function checkAnswers(questions, given = {}) {
     }
     if (q.kind === 'yes_no' && !['Yes', 'No'].includes(answer)) errors[q.id] = ['Please choose Yes or No.'];
     else if (q.kind === 'date' && !(/^\d{4}-\d{2}-\d{2}$/.test(answer) && !Number.isNaN(Date.parse(answer)))) errors[q.id] = ['Please enter a valid date.'];
+    else if (q.kind === 'date' && dateProblem(q.prompt, answer)) errors[q.id] = [dateProblem(q.prompt, answer)];
     else if (answer.length > LIMIT[q.kind]) errors[q.id] = [`Please keep this under ${LIMIT[q.kind]} characters.`];
     else out.push({ id: q.id, prompt: q.prompt, kind: q.kind, answer });
   }

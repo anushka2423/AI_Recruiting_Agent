@@ -58,7 +58,7 @@ export function KanbanBoard({ applications, onOpen, onBook }) {
     if (columnOf(app.state) === colIndex) return;
     const inInterviews = INTERVIEW_STATES.includes(app.state);
     const name = app.candidate.full_name;
-    if (col.key === 'closed') { await run(() => api.applications.decline(app.id), `${name} declined. The email draft is waiting in Approvals.`); return; }
+    if (col.key === 'closed') { await run(() => api.applications.decline(app.id), (r) => (r?.mail?.sent ? `${name} declined and the decline email was sent.` : { error: `${name} was declined, but the email was not sent: ${r?.mail?.reason || 'unknown reason'}` })); return; }
     let state = app.state;
     if (state === 'rejected') {
       const r = await run(() => api.applications.reopen(app.id), `${name} is back in the process.`);

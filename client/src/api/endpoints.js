@@ -89,7 +89,8 @@ export const api = {
   },
 
   team: {
-    interviewers: (round) => request(`/team/interviewers?round=${round}`),
+    interviewers: (round) => request(`/team/interviewers${round ? `?round=${round}` : ''}`),
+    designations: () => request('/team/designations'),
   },
 
   // Admin only (the server enforces it; the screens are also hidden from employees).

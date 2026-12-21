@@ -19,6 +19,8 @@ const createSchema = z.object({
   experienceMax: years,
   location: z.string().trim().min(1).max(120),
   mustHaves: z.string().trim().min(2).max(1000),
+  interviewer1Id: z.string().uuid({ message: 'Choose who takes the first interview.' }),
+  interviewer2Id: z.string().uuid({ message: 'Choose who takes the second interview.' }),
 }).refine((b) => b.experienceMax >= b.experienceMin, { message: 'The most years cannot be less than the fewest.', path: ['experienceMax'] });
 
 const suggestSchema = z.object({

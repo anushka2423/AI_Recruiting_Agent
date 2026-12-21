@@ -29,7 +29,7 @@ export const KANBAN = [
   { key: 'shortlisted', title: 'Shortlisted', sub: 'Ready to book', dot: 'var(--accent)', states: ['shortlisted'], hint: 'Drop to shortlist' },
   { key: 'interview', title: 'First interview', sub: 'Interviews and feedback', dot: 'var(--ink)', states: ['round1_scheduled', 'round1_done'], hint: 'Drop to book a first interview' },
   { key: 'second', title: 'Second round', sub: 'Schedule and hold the second interview', dot: 'var(--ok)', states: ['advanced', 'round2_scheduled'], hint: 'Needs interview feedback and your approval' },
-  { key: 'closed', title: 'Closed', sub: 'Declined', dot: 'var(--bad)', states: ['rejected'], hint: 'Drop to decline (the email waits for your approval)' },
+  { key: 'closed', title: 'Closed', sub: 'Declined', dot: 'var(--bad)', states: ['rejected'], hint: 'Drop to decline (the decline email is sent at once)' },
 ];
 
 export const STAGE4 = ['Job description', 'Applicants', 'First interview', 'Decision'];

@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { useParams, useSearchParams } from 'react-router-dom';
 import { api } from '../../api/endpoints';
 import { Working } from '../../components/ui/Working';
+import { useToast } from '../../components/ui/Toast';
 
 const List = ({ title, items }) => (items?.length ? (
   <section className="pub-sec"><h3>{title}</h3><ul>{items.map((t, i) => <li key={i}>{t}</li>)}</ul></section>
@@ -34,7 +35,8 @@ function Question({ q, value, onChange, disabled, error }) {
   );
 }
 
-function ApplyForm({ job }) {
+function ApplyForm({ job, onDone }) {
+  const toast = useToast();
   const [sp] = useSearchParams();
   const source = sp.get('utm_source') === 'linkedin' ? 'linkedin' : undefined;
   const [answers, setAnswers] = useState({});
@@ -49,22 +51,25 @@ function ApplyForm({ job }) {
 
   const submit = async (e) => {
     e.preventDefault();
-    if (!file) { setError('Please attach your resume.'); return; }
+    if (!file) { setError('Please attach your resume.'); toast.error('Please attach your resume.'); return; }
     setBusy(true); setError(''); setFieldErrors({});
     try {
       await api.publicJobs.apply(job.id, { ...f, answers, source, file });
       setDone(true);
+      onDone?.();
+      toast.success('Application sent. Thank you!');
     } catch (err) {
       setError(err.message);
       setFieldErrors(err.details || {});
+      toast.error(Object.keys(err.details || {}).length ? 'Please check the highlighted answers and try again.' : err);
       setBusy(false);
     }
   };
 
   if (done) {
     return (
-      <div className="card" role="status">
-        <h2>Thank you, {f.fullName.split(' ')[0]}.</h2>
+      <div className="card" role="status" id="apply">
+        <h2>Congratulations and thank you, {f.fullName.split(' ')[0]}.</h2>
         <p className="sub">Your application for {job.title} has been received. A person on our team will read it and get back to you.</p>
       </div>
     );
@@ -109,6 +114,10 @@ function ApplyForm({ job }) {
 /** The page anyone can open from a role's link: the job description and an apply form. No sign-in. */
 export function PublicJobPage() {
   const { roleId } = useParams();
+  const key = `applied:${roleId}`;
+  const [submitted, setSubmitted] = useState(false); // applied just now: the form shows its own thank-you card
+  const [applied] = useState(() => { try { return localStorage.getItem(key) === '1'; } catch { return false; } });
+  const markApplied = () => { try { localStorage.setItem(key, '1'); } catch { /* private mode */ } setSubmitted(true); };
   const q = useQuery({ queryKey: ['public-job', roleId], queryFn: () => api.publicJobs.get(roleId).then((r) => r.job), retry: false });
 
   return (
@@ -131,7 +140,8 @@ export function PublicJobPage() {
               <div className="bar" />
               <h1>{job.title}</h1>
               {d.tagline && <p className="lede">{d.tagline}</p>}
-              {!job.closed && <div className="row" style={{ margin: '18px 0 28px' }}><a className="btn accent" href="#apply">Apply now</a></div>}
+              {!job.closed && !applied && !submitted && <div className="row" style={{ margin: '18px 0 28px' }}><a className="btn accent" href="#apply">Apply now</a></div>}
+              {(applied || submitted) && <div className="row" style={{ margin: '18px 0 28px' }}><span className="chip ok">Application received</span></div>}
               {job.closed && (
                 <div className="card" role="status" style={{ margin: '18px 0 28px' }}>
                   <h2>This role is closed</h2>
@@ -146,7 +156,9 @@ export function PublicJobPage() {
                 <List title="Good to have" items={d.goodToHave} />
                 {d.mindset && <List title={d.mindset.intro || 'How we work'} items={d.mindset.points} />}
               </div>
-              {!job.closed && <ApplyForm job={job} />}
+              {!job.closed && (applied
+                ? <div className="card" role="status" id="apply"><h2>Application received</h2><p className="sub">Thank you for applying for {job.title}. A person on our team will read it and get back to you.</p></div>
+                : <ApplyForm job={job} onDone={markApplied} />)}
             </>
           );
         })()}

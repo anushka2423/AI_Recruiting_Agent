@@ -40,7 +40,7 @@ applicationsRouter.post('/:id/fill-contact', validate({ params: id }), async (re
 applicationsRouter.post('/:id/move', validate({ params: id, body: z.object({ to: z.enum(STATES), reason: z.string().max(500).optional() }) }),
   async (req, res) => res.json({ application: await svc.moveApplication(req.user, req.params.id, req.body.to, req.body.reason) }));
 applicationsRouter.post('/:id/decline', validate({ params: id, body: z.object({ reason: z.string().max(500).optional() }) }),
-  async (req, res) => res.json({ application: await svc.declineApplication(req.user, req.params.id, req.body.reason) }));
+  async (req, res) => { const { mail, ...application } = await svc.declineApplication(req.user, req.params.id, req.body.reason); res.json({ application, mail }); });
 applicationsRouter.delete('/:id', validate({ params: id }), async (req, res) => res.json(await svc.deleteApplication(req.user, req.params.id)));
 applicationsRouter.post('/:id/reopen', validate({ params: id }), async (req, res) => res.json({ application: await svc.reopenApplication(req.user, req.params.id) }));
 applicationsRouter.post('/:id/hold', validate({ params: id }), async (req, res) => res.json({ application: await svc.toggleHold(req.user, req.params.id) }));

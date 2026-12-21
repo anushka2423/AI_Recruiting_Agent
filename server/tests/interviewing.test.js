@@ -86,6 +86,8 @@ test('who decided, and what needs approval', () => {
   assert.equal(needsApproval(null, 'advance'), true);
   assert.equal(needsApproval(null, 'reject'), false); // an interviewer's "do not move ahead" is final at once
   assert.equal(needsApproval(ai, 'reject'), true);   // with the AI involved, both outcomes wait for approval
+  assert.equal(needsApproval(ai, 'advance', 2), false); // the second interview's decision is final at once
+  assert.equal(needsApproval(null, 'advance', 2), false);
 });
 
 test('the AI decision is checked and kept free of protected terms', async () => {

@@ -11,7 +11,20 @@ export class ApiError extends Error {
   }
 }
 
-const NETWORK = 'Cannot reach the API. Start it with `npm run dev` (or `npm run dev:server`) and check that server/.env PORT matches the proxy in client/vite.config.js.';
+const NETWORK = 'We cannot reach the server. Check your internet and try again.';
+
+// How many requests are running right now, so the app can show a loader.
+let reads = 0;
+let writes = 0;
+let snapshot = { reading: false, writing: false };
+const listeners = new Set();
+export const subscribeBusy = (fn) => { listeners.add(fn); return () => listeners.delete(fn); };
+export const busySnapshot = () => snapshot;
+function track(method, delta) {
+  if (method === 'GET') reads += delta; else writes += delta;
+  snapshot = { reading: reads > 0, writing: writes > 0 };
+  listeners.forEach((f) => f());
+}
 
 /** Fired when the session can no longer be renewed, so the app can send the person to the sign-in page. */
 export const SIGNED_OUT_EVENT = 'ha:signed-out';
@@ -55,7 +68,11 @@ async function authedFetch(path, init = {}, retried = false) {
 const errorFrom = async (res) => {
   const json = await res.json().catch(() => ({}));
   const e = json.error || {};
-  return new ApiError(res.status, e.code || 'error', e.message || 'Something went wrong.', e.details);
+  const plain = res.status === 401 ? 'Your session ended. Please sign in again.'
+    : res.status === 403 ? 'You do not have permission to do this.'
+      : res.status === 429 ? 'Too many tries. Please wait a minute and try again.'
+        : res.status >= 500 && !e.message ? 'Something went wrong on our side. Please try again in a moment.' : null;
+  return new ApiError(res.status, e.code || 'error', e.message || plain || 'Something went wrong. Please try again.', e.details);
 };
 
 /** One place that talks to the Express API: attaches the sign-in token and normalises errors. */
@@ -67,10 +84,13 @@ export async function request(path, { method = 'GET', body, formData } = {}) {
     headers['Content-Type'] = 'application/json';
     init.body = JSON.stringify(body);
   }
-  const res = await authedFetch(path, init);
-  if (!res.ok) throw await errorFrom(res);
-  if (res.status === 204) return {};
-  return res.json().catch(() => ({}));
+  track(method, 1);
+  try {
+    const res = await authedFetch(path, init);
+    if (!res.ok) throw await errorFrom(res);
+    if (res.status === 204) return {};
+    return await res.json().catch(() => ({}));
+  } finally { track(method, -1); }
 }
 
 /**

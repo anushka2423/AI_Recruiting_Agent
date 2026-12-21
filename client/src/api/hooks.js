@@ -15,7 +15,8 @@ export const useAudit = (params) => useQuery({ queryKey: ['audit', params], quer
 export const useSettings = () => useQuery({ queryKey: ['settings'], queryFn: api.settings });
 export const useDashboard = () => useQuery({ queryKey: ['dashboard'], queryFn: api.dashboard });
 export const useInterviews = (range) => useQuery({ queryKey: ['interviews', range], queryFn: () => api.interviews.list(range).then((r) => r.interviews) });
-export const useInterviewers = (round) => useQuery({ queryKey: ['interviewers', round], queryFn: () => api.team.interviewers(round).then((r) => r.interviewers), enabled: !!round });
+export const useInterviewers = (round) => useQuery({ queryKey: ['interviewers', round ?? 'any'], queryFn: () => api.team.interviewers(round).then((r) => r.interviewers) });
+export const useDesignationNames = () => useQuery({ queryKey: ['designation-names'], queryFn: () => api.team.designations().then((r) => r.designations) });
 export const useDesignations = () => useQuery({ queryKey: ['admin', 'designations'], queryFn: () => api.admin.designations().then((r) => r.designations) });
 export const useEmployees = () => useQuery({ queryKey: ['admin', 'employees'], queryFn: () => api.admin.employees().then((r) => r.employees) });
 
@@ -31,9 +32,9 @@ export function useAction(fn, { success } = {}) {
     onSuccess: (data, vars) => {
       qc.invalidateQueries();
       const msg = typeof success === 'function' ? success(data, vars) : success;
-      if (msg) toast(msg);
+      if (msg) (msg.error ? toast.error(msg.error) : toast.success(msg));
     },
-    onError: (err) => toast(err.message || 'Something went wrong.'),
+    onError: (err) => toast.error(err),
   });
 }
 
@@ -45,11 +46,11 @@ export function useRun() {
     try {
       const result = await fn();
       await qc.invalidateQueries();
-      if (success) toast(typeof success === 'function' ? success(result) : success);
+      if (success) { const msg = typeof success === 'function' ? success(result) : success; if (msg) (msg.error ? toast.error(msg.error) : toast.success(msg)); }
       return result;
     } catch (err) {
       if (opts.onError) opts.onError(err.message || 'Something went wrong.');
-      else toast(err.message || 'Something went wrong.');
+      else toast.error(err);
       return null;
     }
   }, [qc, toast]);

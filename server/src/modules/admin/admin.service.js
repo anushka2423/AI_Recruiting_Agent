@@ -60,25 +60,50 @@ async function getProfile(id) {
   return p;
 }
 
-/** Creates the sign-in (Supabase Auth) and the profile together; if the second step fails the first is undone. */
+/** Finds a sign-in (Supabase Auth) by email. Used to recover a sign-in that was left behind without a team profile. */
+async function findAuthUser(email) {
+  for (let page = 1; page <= 25; page += 1) {
+    const { data, error } = await supabase().auth.admin.listUsers({ page, perPage: 200 });
+    if (error) return null;
+    const hit = data.users.find((u) => u.email?.toLowerCase() === email.toLowerCase());
+    if (hit) return hit;
+    if (data.users.length < 200) return null;
+  }
+  return null;
+}
+
+/**
+ * Creates the sign-in (Supabase Auth) and the profile together; if the second step fails the first is undone.
+ * If the email already has a sign-in but no one on the team uses it (left over from an earlier attempt), that sign-in is reused
+ * with the new password instead of refusing.
+ */
 export async function createEmployee(user, { fullName, email, password, designationId, interviewLevels, appRole = 'employee', approvalAccess = false }) {
   await assertDesignation(designationId);
   const sb = supabase();
+  let authId;
+  let reused = false;
   const { data, error } = await sb.auth.admin.createUser({ email, password, email_confirm: true, user_metadata: { full_name: fullName } });
   if (error) {
     const taken = /already|registered|exists/i.test(error.message);
-    throw new AppError(taken ? 409 : 400, taken ? 'email_taken' : 'create_failed', taken ? 'Someone with that email already has an account.' : error.message);
-  }
+    if (!taken) throw new AppError(400, 'create_failed', error.message);
+    const old = await findAuthUser(email);
+    const hasProfile = old && unwrap(await sb.from('profiles').select('id').eq('id', old.id).maybeSingle());
+    if (!old || hasProfile) throw new AppError(409, 'email_taken', 'Someone with that email already has an account.');
+    const fix = await sb.auth.admin.updateUserById(old.id, { password, email_confirm: true, user_metadata: { full_name: fullName } });
+    if (fix.error) throw new AppError(400, 'create_failed', fix.error.message);
+    authId = old.id;
+    reused = true;
+  } else authId = data.user.id;
   const { error: profileError } = await sb.from('profiles').insert({
-    id: data.user.id, full_name: fullName, email, app_role: appRole,
+    id: authId, full_name: fullName, email, app_role: appRole,
     designation_id: designationId ?? null, interview_levels: interviewLevels ?? [], approval_access: appRole === 'interviewer' && approvalAccess,
   });
   if (profileError) {
-    await sb.auth.admin.deleteUser(data.user.id).catch(() => {});
+    if (!reused) await sb.auth.admin.deleteUser(authId).catch(() => {});
     throw new AppError(500, 'create_failed', profileError.message);
   }
-  await logEvent(user, { action: `Added ${fullName} to the team`, reason: 'Set up by an admin', entityType: 'profile', entityId: data.user.id });
-  return employeeOf(await getProfile(data.user.id));
+  await logEvent(user, { action: `Added ${fullName} to the team`, reason: 'Set up by an admin', entityType: 'profile', entityId: authId });
+  return employeeOf(await getProfile(authId));
 }
 
 export async function updateEmployee(user, id, patch) {

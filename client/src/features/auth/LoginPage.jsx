@@ -1,3 +1,4 @@
+import { useToast } from '../../components/ui/Toast';
 import { useState } from 'react';
 import { Navigate, useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../../auth/AuthContext';
@@ -6,6 +7,7 @@ export function LoginPage() {
   const { status, login } = useAuth();
   const nav = useNavigate();
   const loc = useLocation();
+  const toast = useToast();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [error, setError] = useState('');
@@ -22,6 +24,7 @@ export function LoginPage() {
       nav(loc.state?.from || '/', { replace: true });
     } catch (err) {
       setError(err.message || 'Could not sign in.');
+      toast.error(err.status === 401 ? 'The email or password is not right. Please try again.' : err);
       setBusy(false);
     }
   };

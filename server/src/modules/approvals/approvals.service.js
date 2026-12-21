@@ -3,9 +3,9 @@ import { AppError, notFound, unwrap } from '../../lib/errors.js';
 import { logEvent } from '../audit/audit.service.js';
 import { assertNotPaused } from '../settings/settings.service.js';
 import { closeShortlistApprovals, syncShortlistApprovals } from './shortlistApproval.js';
-import { declineApplication, getApplication, moveApplication, reopenApplication } from '../applications/applications.service.js';
+import { declineApplication, getApplication, moveApplication, reopenApplication, sendDeclineEmail } from '../applications/applications.service.js';
 
-const SELECT = '*, role:roles(id, title), application:applications(id, state, candidate:candidates(full_name)), message:messages(id, subject, body, status), interview:interviews(id, round, decision, decision_by, decision_reasoning, ai_decision, scorecard)';
+const SELECT = '*, role:roles(*), application:applications(id, state, candidate:candidates(full_name)), message:messages(id, subject, body, status), interview:interviews(id, round, decision, decision_by, decision_reasoning, ai_decision, scorecard)';
 
 export async function listApprovals({ status = 'pending' } = {}) {
   if (status === 'pending') await syncShortlistApprovals();
@@ -34,10 +34,12 @@ export async function approve(user, id) {
     unwrap(await sb.from('roles').update({ status: 'open' }).eq('id', v.role_id).eq('status', 'jd_pending'));
     await logEvent(user, { action: `Approved job description (version ${v.version}) for ${a.role.title}`, reason: 'You approved it', entityType: 'jd_version', entityId: v.id, roleId: v.role_id });
   } else if (a.type === 'rejection_message') {
-    unwrap(await sb.from('messages').update({ status: 'approved', approved_at: new Date().toISOString() }).eq('id', a.message_id));
+    // Older decline emails that were still waiting: approving sends them now. New declines are sent at once.
+    const full = await getApplication(a.application_id);
+    const m = await sendDeclineEmail(full);
+    unwrap(await sb.from('messages').update({ status: m.sent ? 'sent' : 'approved', approved_at: new Date().toISOString(), ...(m.sent ? { sent_at: new Date().toISOString() } : {}) }).eq('id', a.message_id));
     await logEvent(user, {
-      action: `Approved the decline email to ${a.application.candidate.full_name}`,
-      reason: 'You approved it. Sending is not enabled yet, so nothing was emailed.',
+      action: `Sent the decline email to ${a.application.candidate.full_name}`, reason: m.sent ? 'You approved it' : `You approved it. Not sent: ${m.reason}`,
       entityType: 'message', entityId: a.message_id, roleId: a.role_id,
     });
   } else if (a.type === 'interview_decision') {

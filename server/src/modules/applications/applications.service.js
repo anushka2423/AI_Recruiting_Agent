@@ -9,6 +9,8 @@ import { logEvent } from '../audit/audit.service.js';
 import { triggerShortlisting } from '../shortlist/shortlist.service.js';
 import { closeShortlistApprovals, requestShortlistApproval } from '../approvals/shortlistApproval.js';
 import { assertNotPaused } from '../settings/settings.service.js';
+import { sendMail } from '../../lib/mailer.js';
+import { renderMail } from '../../domain/mailTemplates.js';
 
 const SELECT = '*, candidate:candidates(*), role:roles(id, title), interviews(*)';
 
@@ -117,30 +119,38 @@ export async function moveApplication(user, id, to, reason = '') {
   return updated;
 }
 
-const declineDraft = (name) => ({
-  subject: 'Your application',
-  body: `Hi ${name.split(' ')[0]},\n\nThank you for the time you spent with us. We enjoyed learning about your work, and we have decided not to move forward this time.\n\nIf you would like a person to review this decision, reply and we will arrange it.\n\nWarm regards,\nThe hiring team`,
-});
-
-/** Decline: the candidate is closed straight away; the email is only a draft until a person approves it. */
+/**
+ * Decline: the candidate is closed and the decline email is sent straight away. There is no approval step.
+ * The returned application carries `mail` ({ sent, reason }) so the screen can say plainly whether it went out.
+ */
 export async function declineApplication(user, id, reason = '') {
   await assertNotPaused();
   const a = await getApplication(id);
   if (a.state === 'rejected') throw new AppError(409, 'invalid_transition', 'This candidate is already declined.');
-  const sb = supabase();
-  const draft = declineDraft(a.candidate.full_name);
-  const message = unwrap(await sb.from('messages').insert({ application_id: id, kind: 'rejection', ...draft }).select().single());
-  unwrap(await sb.from('approvals').insert({
-    type: 'rejection_message', role_id: a.role_id, application_id: id, message_id: message.id,
-    summary: `Decline email for ${a.candidate.full_name} (${a.role.title}).`,
-  }));
   const updated = await setState(id, { state: 'rejected', previous_state: a.state });
   await closeShortlistApprovals(id, 'rejected', 'Declined');
+  const mail = await sendDeclineEmail(a);
   await logEvent(user, {
-    action: `Declined ${a.candidate.full_name} for ${a.role.title}; email waiting for approval`,
-    reason: reason || 'You decided', entityType: 'application', entityId: id, roleId: a.role_id, details: { from: a.state },
+    action: `Declined ${a.candidate.full_name} for ${a.role.title}; ${mail.sent ? 'decline email sent' : `email not sent (${mail.reason})`}`,
+    reason: reason || 'You decided', entityType: 'application', entityId: id, roleId: a.role_id, details: { from: a.state, emailed: mail.sent },
   });
-  return updated;
+  return { ...updated, mail };
+}
+
+/** Build the decline email from the chosen template, send it and keep a record. Never throws. */
+export async function sendDeclineEmail(a) {
+  const sb = supabase();
+  try {
+    const first = a.candidate.full_name.split(' ')[0];
+    const { subject, text } = renderMail('rejection', 1, { first, candidate: a.candidate.full_name, role: a.role.title, company: env.COMPANY_NAME || 'our company' });
+    const message = unwrap(await sb.from('messages').insert({ application_id: a.id, kind: 'rejection', subject, body: text, status: 'approved', approved_at: new Date().toISOString() }).select().single());
+    if (!a.candidate.email) return { sent: false, reason: 'This candidate has no email address yet.' };
+    const r = await sendMail({ to: a.candidate.email, subject, text });
+    if (r.sent) unwrap(await sb.from('messages').update({ status: 'sent', sent_at: new Date().toISOString() }).eq('id', message.id));
+    return r;
+  } catch (err) {
+    return { sent: false, reason: String(err.message).slice(0, 160) };
+  }
 }
 
 export async function reopenApplication(user, id) {

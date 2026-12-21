@@ -1,10 +1,12 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { api } from '../../api/endpoints';
-import { useApplication, useAudit, useRole, useRun, useSettings } from '../../api/hooks';
+import { useApplication, useApprovals, useAudit, useRole, useRun, useSettings } from '../../api/hooks';
 import { Gate } from '../../components/ui/Gate';
 import { Icon } from '../../components/ui/Icon';
 import { Chip } from '../../components/ui/Chip';
 import { useToast } from '../../components/ui/Toast';
+import { useAuth } from '../../auth/AuthContext';
+import { ApprovalRow } from '../approvals/ApprovalRow';
 import { STATE_LABEL, tone } from '../../lib/constants';
 import { initials, slotLabel, timeAgo } from '../../lib/format';
 import { useBusy } from '../../lib/useBusy';
@@ -60,7 +62,7 @@ function NextPanel({ app, criteria, paused, onBook, onClose }) {
   const act = async (fn) => { if (await guard(fn)) onClose(); };
   const id = app.id;
   const name = app.candidate.full_name;
-  const decline = (msg) => act(() => run(() => api.applications.decline(id), msg || `${name} declined. The email draft is waiting in Approvals.`));
+  const decline = (msg) => act(() => run(() => api.applications.decline(id), msg || ((r) => (r?.mail?.sent ? `${name} declined and the decline email was sent.` : { error: `${name} was declined, but the email was not sent: ${r?.mail?.reason || 'unknown reason'}` }))));
   const move = (to, msg) => act(() => run(() => api.applications.move(id, to), msg));
   const interview = (round) => latestInterview(app, round);
 
@@ -92,8 +94,8 @@ function NextPanel({ app, criteria, paused, onBook, onClose }) {
           {sc?.notes && <p style={{ fontSize: 14 }}>“{sc.notes}”</p>}
           {sc?.transcript && <p style={{ fontSize: 14 }}><button className="btn sm" onClick={async () => { const r = await run(() => api.interviews.transcriptUrl(interview(1).id)); if (r) window.open(r.url, '_blank', 'noopener'); }}><Icon name="upload" /> Read the call write-up</button> <span className="note">{sc.transcript.filename}</span></p>}
           <DecisionSummary interview={iv1} />
-          {waiting ? <p className="note">This decision is waiting in Approvals. Approve it there, or leave it for the approver.</p> : (
-          <Gate title="Needs your decision" sub={adv ? 'Approving moves them to the next step.' : 'Declining creates an email draft for your approval.'}>
+          {waiting ? <p className="note">This decision is waiting for approval. Approve it in the box above.</p> : (
+          <Gate title="Needs your decision" sub={adv ? 'Approving moves them to the next step.' : 'Declining sends the decline email straight away.'}>
             {adv
               ? <><button className="btn" disabled={busy} onClick={() => decline()}>Decline instead</button><button className="btn accent" disabled={paused || busy} onClick={() => onBook('advance2')}>Approve and book second interview</button></>
               : <><button className="btn" disabled={paused || busy} onClick={() => move('advanced', `${name} moved ahead.`)}>Move ahead instead</button><button className="btn accent" disabled={busy} onClick={() => decline()}>Decline</button></>}
@@ -116,7 +118,7 @@ function NextPanel({ app, criteria, paused, onBook, onClose }) {
     case 'handed_to_humans':
       return <Gate ok title="With you to make an offer" sub="Offers are always made by people." />;
     case 'rejected':
-      return <Box title="Closed"><Note>The decline email is a draft. It is not sent from this app yet.</Note>
+      return <Box title="Closed"><Note>The decline email was sent when this candidate was declined.</Note>
         <button className="btn" disabled={busy} onClick={() => act(() => run(() => api.applications.reopen(id), `${name} is back in the process.`))}>Reopen this candidate</button></Box>;
     default: return null;
   }
@@ -162,6 +164,10 @@ export function CandidateDrawer({ applicationId, onClose }) {
   const toast = useToast();
   const [book, setBook] = useState(null);
   const [viewing, setViewing] = useState(false);
+  const { restricted } = useAuth();
+  // Anything waiting for approval about this candidate can be approved right here.
+  const waitingFor = useApprovals(!restricted);
+  const pendingHere = (waitingFor.data || []).filter((x) => x.application?.id === applicationId);
 
   useEffect(() => {
     const onKey = (e) => e.key === 'Escape' && onClose();
@@ -190,6 +196,12 @@ export function CandidateDrawer({ applicationId, onClose }) {
               {app.on_hold && <Chip tone="warn">On hold</Chip>}
               {app.resume_path && <button className="btn sm" type="button" onClick={() => setViewing(true)}><Icon name="file" /> View resume</button>}
             </div>
+            {pendingHere.length > 0 && (
+              <div className="box" style={{ marginTop: 0, borderColor: 'var(--accent-line)' }}>
+                <h4>Waiting for your approval</h4>
+                {pendingHere.map((x) => <ApprovalRow key={x.id} approval={x} inDrawer />)}
+              </div>
+            )}
             <NextPanel app={app} criteria={criteria} paused={paused} onBook={setBook} onClose={onClose} />
             <Screening app={app} />
             <Details app={app} />

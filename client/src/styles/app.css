@@ -179,7 +179,16 @@ textarea.in{resize:vertical;min-height:96px}
 .timeline li:before{content:"";position:absolute;left:-7px;top:6px;width:12px;height:12px;border-radius:50%;background:var(--accent);border:2px solid var(--surface)}
 .timeline small{color:var(--ink-3);display:block}
 
-.toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:12px 20px;border-radius:var(--r-pill);font-size:14px;font-weight:500;box-shadow:0 12px 32px rgba(0,0,0,.2);z-index:50}
+#toastHost{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);display:grid;gap:8px;justify-items:center;z-index:80;width:max-content;max-width:min(92vw,560px)}
+.toast{display:flex;align-items:center;gap:10px;background:var(--ink);color:var(--bg);padding:12px 14px 12px 14px;border-radius:18px;font-size:14px;font-weight:500;box-shadow:0 12px 32px rgba(0,0,0,.2);animation:toastin .18s ease-out}
+.toast.error{background:#b3261e;color:#fff}.toast.success{background:#1b6b3a;color:#fff}
+.toast-ico{flex:none;width:20px;height:20px;border-radius:50%;background:rgba(255,255,255,.22);display:grid;place-items:center;font-size:12px;font-weight:700}
+.toast-x{flex:none;background:none;border:0;color:inherit;opacity:.75;font-size:20px;line-height:1;cursor:pointer;padding:0 4px}.toast-x:hover{opacity:1}
+@keyframes toastin{from{opacity:0;transform:translateY(8px)}}
+.topbar{position:fixed;top:0;left:0;right:0;height:3px;z-index:90;overflow:hidden;background:var(--accent-soft)}
+.topbar span{display:block;height:100%;width:40%;background:var(--accent-strong,var(--accent));border-radius:3px;animation:topslide 1.1s ease-in-out infinite}
+@keyframes topslide{from{transform:translateX(-100%)}to{transform:translateX(260%)}}
+.busycard{position:fixed;top:16px;left:50%;transform:translateX(-50%);z-index:90;display:flex;gap:10px;align-items:center;background:var(--surface);color:var(--ink);border:1px solid var(--line-2);padding:10px 18px;border-radius:var(--r-pill);font-size:14px;font-weight:500;box-shadow:0 12px 32px rgba(0,0,0,.18)}
 .note{font-size:12px;color:var(--ink-3)}
 .mobile-stage{display:none}
 
@@ -483,3 +492,15 @@ input[type=file].in::file-selector-button:hover{background:var(--line)}
 .tslot .tin{grid-column:2 / 4;grid-row:2;width:100%}
 .tslot .tw{min-width:0}
 .tslot .tw b{overflow-wrap:anywhere}
+
+/* approvals: the interviewer column */
+.ap.withwho{grid-template-columns:40px minmax(0,1fr) minmax(170px,230px) auto}
+.ap .who{display:grid;gap:4px;font-size:12px;color:var(--ink-3)}
+.ap .who .in{font-size:14px;padding:8px 10px}
+@media (max-width:720px){.ap.withwho{grid-template-columns:40px minmax(0,1fr)}.ap.withwho .who{grid-column:2}}
+@container (max-width:760px){.ap.withwho{grid-template-columns:40px minmax(0,1fr)}.ap.withwho .who{grid-column:2}}
+
+/* approvals shown inside the candidate drawer: stacked, no icon */
+.drawer .ap.indrawer,.drawer .ap.withwho.indrawer{grid-template-columns:minmax(0,1fr);gap:10px}
+.drawer .ap.indrawer>*,.drawer .ap.withwho.indrawer .who{grid-column:1}
+.drawer .ap.indrawer>:last-child{justify-content:flex-start;flex-wrap:wrap}

@@ -28,7 +28,7 @@ export function ApprovalsPage() {
                 {types.map((t) => <button key={t} className={`btn sm ${filter === t ? 'primary' : ''}`} aria-pressed={filter === t} onClick={() => setFilter(t)}>{t === 'All' ? t : APPROVAL_LABEL[t]}</button>)}
               </div>
               <div className="card">{list.length ? list.map((a) => <ApprovalRow key={a.id} approval={a} />) : <Empty title="All clear">Items appear here when something needs your approval.</Empty>}</div>
-              <p className="note" style={{ marginTop: 12 }}>Decline emails are drafts for now: approving one records your decision, but emails are not sent from this app yet. Offers are always made by people.</p>
+              <p className="note" style={{ marginTop: 12 }}>Decline emails are sent straight away and do not need approval. Offers are always made by people.</p>
             </div>
           </>
         );

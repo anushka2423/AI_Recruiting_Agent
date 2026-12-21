@@ -30,14 +30,44 @@ function LevelPicker({ value, onChange, disabled }) {
   );
 }
 
-function DesignationSelect({ value, onChange, designations, disabled }) {
+/** The designation list with a + button: it opens a small window to add a new designation, which then shows up selected here. */
+function DesignationSelect({ value, onChange, designations, disabled, onAdd }) {
   return (
     <label className="f">Designation
-      <select className="in" disabled={disabled} value={value || ''} onChange={(e) => onChange(e.target.value || null)}>
-        <option value="">None yet</option>
-        {designations.map((d) => <option key={d.id} value={d.id}>{d.name}</option>)}
-      </select>
+      <div className="row" style={{ flexWrap: 'nowrap' }}>
+        <select className="in" style={{ marginTop: 0 }} disabled={disabled} value={value || ''} onChange={(e) => onChange(e.target.value || null)}>
+          <option value="">None yet</option>
+          {designations.map((d) => <option key={d.id} value={d.id}>{d.name}</option>)}
+        </select>
+        <button type="button" className="btn sm" style={{ flex: 'none' }} disabled={disabled} onClick={onAdd} aria-label="Add a new designation" title="Add a new designation">+</button>
+      </div>
     </label>
+  );
+}
+
+/** A small window with one field: the new designation is saved, then picked in the list behind it. */
+function NewDesignationModal({ onClose, onCreated }) {
+  const run = useRun();
+  const [name, setName] = useState('');
+  const [error, setError] = useState('');
+  const [busy, setBusy] = useState(false);
+  const submit = async (e) => {
+    e.preventDefault();
+    e.stopPropagation();
+    setBusy(true);
+    setError('');
+    const r = await run(() => api.admin.createDesignation(name.trim()), (x) => `${x.designation.name} added.`, { onError: setError });
+    setBusy(false);
+    if (r) onCreated(r.designation.id);
+  };
+  return (
+    <Modal small title="New designation" onClose={onClose}>
+      <form className="stack" onSubmit={submit}>
+        {error && <div className="err card flat" role="alert">{error}</div>}
+        <label className="f">Designation<input className="in" autoFocus required minLength={2} maxLength={80} disabled={busy} value={name} placeholder="For example, Engineering Manager" onChange={(e) => setName(e.target.value)} /></label>
+        <button className="btn accent" disabled={busy || name.trim().length < 2}>{busy ? 'Adding…' : 'Add designation'}</button>
+      </form>
+    </Modal>
   );
 }
 
@@ -51,6 +81,7 @@ function EmployeeModal({ employee, designations, onClose }) {
   const [email, setEmail] = useState(employee?.email || '');
   const [password, setPassword] = useState(editing ? '' : makePassword());
   const [designationId, setDesignationId] = useState(employee?.designation?.id || null);
+  const [addingDesignation, setAddingDesignation] = useState(false);
   const [levels, setLevels] = useState(employee?.interviewLevels || []);
   const [active, setActive] = useState(employee?.active ?? true);
   const isAdminUser = employee?.role === 'admin';
@@ -80,6 +111,7 @@ function EmployeeModal({ employee, designations, onClose }) {
   };
 
   return (
+    <>
     <Modal small title={editing ? `Edit ${employee.fullName}` : 'Add an employee'} onClose={onClose}>
       <form className="stack" onSubmit={submit}>
         {error && <div className="err card flat" role="alert">{error}</div>}
@@ -94,7 +126,7 @@ function EmployeeModal({ employee, designations, onClose }) {
             <span className="note">Copy it now and give it to them; it is not shown again. They can change it after signing in.</span>
           </label>
         )}
-        <DesignationSelect value={designationId} onChange={setDesignationId} designations={designations} disabled={busy} />
+        <DesignationSelect value={designationId} onChange={setDesignationId} designations={designations} disabled={busy} onAdd={() => setAddingDesignation(true)} />
         {!isAdminUser && (
           <fieldset className="f" style={{ border: 0, padding: 0, marginInline: 0, minWidth: 0 }}>
             <legend style={{ padding: 0 }}>Access</legend>
@@ -125,6 +157,8 @@ function EmployeeModal({ employee, designations, onClose }) {
         )}
       </form>
     </Modal>
+    {addingDesignation && <NewDesignationModal onClose={() => setAddingDesignation(false)} onCreated={(id) => { setDesignationId(id); setAddingDesignation(false); }} />}
+    </>
   );
 }
 

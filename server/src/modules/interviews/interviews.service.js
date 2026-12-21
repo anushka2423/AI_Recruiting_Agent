@@ -13,7 +13,9 @@ import { isRestricted } from '../../domain/access.js';
 import { decideInterview } from '../../agents/interviewDecider/index.js';
 import { logEvent } from '../audit/audit.service.js';
 import { assertNotPaused } from '../settings/settings.service.js';
-import { declineApplication, getApplication } from '../applications/applications.service.js';
+import { renderMail, SIGNATURE } from '../../domain/mailTemplates.js';
+import { interviewIcs } from '../../domain/ics.js';
+import { declineApplication, getApplication, moveApplication } from '../applications/applications.service.js';
 
 const REQUIRED_STATE = { 1: 'shortlisted', 2: 'advanced' };
 /** Where a person can be booked from. The first interview can also be booked straight from Applied. */
@@ -24,7 +26,7 @@ const ROUND = { 1: 'first', 2: 'second' };
 const TZ = Number(process.env.INTERVIEW_TZ_OFFSET_MIN ?? 330); // minutes ahead of UTC; default India
 
 const siteUrl = () => env.CLIENT_ORIGIN.split(',')[0].replace(/\/$/, '');
-const SIGNATURE = 'Lead - People Strategy & Operations\nPARAS SHARMA';
+const companyName = () => env.COMPANY_NAME || 'our company';
 export const slotLink = (token) => `${siteUrl()}/schedule/${token}`;
 
 const getInterview = async (id) => {
@@ -67,21 +69,26 @@ const interviewerEmail = async (id) => unwrap(await supabase().from('profiles').
 async function mailInterviewer(to, interviewer, candidate, roleTitle, round, slots, why) {
   if (!to) return { sent: false, reason: 'The interviewer has no email address.' };
   const list = slots.map((x, n) => `  ${n + 1}. ${slotText(x, TZ)}`).join('\n');
-  return sendMail({
-    to, subject: `${why === 'retime' ? 'New times needed' : 'Confirm interview times'} · ${candidate} · ${roleTitle}`,
-    text: `Hi ${interviewer.split(' ')[0]},\n\n${why === 'retime' ? `The time offered to another candidate was taken, so these times for the ${ROUND[round]} interview with ${candidate} (${roleTitle}) were replaced with new ones.` : `You have been asked to interview ${candidate} for ${roleTitle} (${ROUND[round]} interview, ${SLOT_MIN} minutes).`}\n\nThese times were picked automatically from your free time:\n${list}\n\nPlease review them and change any to suit you, then approve. The candidate is sent the times only after you approve:\n${siteUrl()}/interviews\n\nThe hiring team`,
+  const m = renderMail('interviewer_request', round, {
+    interviewer_first: interviewer.split(' ')[0], candidate, role: roleTitle, round: ROUND[round], minutes: SLOT_MIN, slots: list, app_link: `${siteUrl()}/interviews`, company: companyName(),
   });
+  // When the earlier times were taken by someone else, say so first.
+  const text = why === 'retime' ? `${m.text}\n\n(Note: the times offered earlier were taken by another candidate, so these are new ones.)` : m.text;
+  return sendMail({ to, subject: why === 'retime' ? `New times needed · ${candidate} · ${roleTitle}` : m.subject, text });
 }
 
 // ---------- 1. the team asks for an interview: slots are proposed automatically ----------
 
 export async function requestInterview(user, applicationId, { round, interviewerId }) {
   await assertNotPaused();
+  const a = await getApplication(applicationId);
   const person = unwrap(await supabase().from('profiles').select('id, full_name, email, active, interview_levels').eq('id', interviewerId).maybeSingle());
-  if (!person || !person.active || !person.interview_levels.includes(round)) {
+  // HR can pick any active interviewer for a role (one person may take both rounds), so the role's own choice is always allowed.
+  const role = unwrap(await supabase().from('roles').select('*').eq('id', a.role_id).maybeSingle());
+  const chosenForRole = [role?.interviewer1_id, role?.interviewer2_id].includes(interviewerId);
+  if (!person || !person.active || !(person.interview_levels.includes(round) || chosenForRole)) {
     throw new AppError(400, 'bad_interviewer', `That person cannot take ${ROUND[round]} interviews. Pick someone from the list.`);
   }
-  const a = await getApplication(applicationId);
   if (!BOOKABLE_FROM[round].includes(a.state)) {
     throw new AppError(409, 'invalid_transition', round === 1 ? 'Only applied or shortlisted candidates can be booked for a first interview.' : 'Only candidates who moved ahead can be booked for a second interview.');
   }
@@ -137,11 +144,11 @@ export async function respondToRequest(user, interviewId, { approve, slots }) {
   const link = slotLink(token);
   unwrap(await sb.from('interviews').update({ status: 'awaiting_candidate', proposed_slots: chosen, slot_token: token, slots_sent_at: new Date().toISOString() }).eq('id', interviewId));
 
-  const first = a.candidate.full_name.split(' ')[0];
-  const draft = {
-    subject: `Choose a time for your ${ROUND[interview.round]} interview · ${a.role.title}`,
-    body: `Hi ${first},\n\nThank you for applying for ${a.role.title}. We would like to invite you to a ${ROUND[interview.round]} interview with ${interview.interviewer}, on Microsoft Teams. The meeting link is emailed to you as soon as you choose a time\n\nPlease choose a time that suits you:\n${link}\n\nThe link shows ${chosen.length} time${chosen.length > 1 ? 's' : ''}. If none work, reply to this email and we will find another.\n\nWarm regards,\n${SIGNATURE}`,
-  };
+  const draft = renderMail('invite', interview.round, {
+    first: a.candidate.full_name.split(' ')[0], candidate: a.candidate.full_name, role: a.role.title, round: ROUND[interview.round], interviewer: interview.interviewer, link, minutes: SLOT_MIN, company: companyName(),
+  });
+  draft.body = draft.text;
+  delete draft.text;
   const message = unwrap(await sb.from('messages').insert({ application_id: a.id, kind: 'interview_slots', ...draft, status: 'approved', approved_at: new Date().toISOString() }).select().single());
   let emailed = false;
   let reason = a.candidate.email ? '' : 'The candidate has no email address yet.';
@@ -170,7 +177,7 @@ export async function getSlotOffer(token) {
   const i = await byToken(token);
   return {
     candidateName: i.application.candidate.full_name, roleTitle: i.application.role.title, round: i.round, interviewer: i.interviewer,
-    status: i.status, scheduledAt: i.scheduled_at, videoLink: i.status === 'scheduled' ? i.video_link : null,
+    status: i.status, scheduledAt: i.scheduled_at, minutes: SLOT_MIN, videoLink: i.status === 'scheduled' ? i.video_link : null,
     slots: i.status === 'awaiting_candidate' ? i.proposed_slots.filter((s) => new Date(s).getTime() > Date.now()) : [],
   };
 }
@@ -218,13 +225,17 @@ export async function chooseSlot(token, slot) {
     if (v?.body) jd = await jdPdf(i.application.role, v.body);
   } catch (err) { console.warn(`Could not build the job description PDF: ${err.message}`); }
   const mails = [];
+  const vars = { candidate: name, first: name.split(' ')[0], role: title, round, interviewer: i.interviewer, interviewer_first: i.interviewer.split(' ')[0], when, join: joinLine, minutes: SLOT_MIN, company: companyName() };
   if (i.application.candidate.email) {
-    mails.push(sendMail({ to: i.application.candidate.email, subject: `Your ${round} interview is booked · ${title}`, attachments: jd ? [{ name: jd.name, buffer: jd.buffer, contentType: 'application/pdf' }] : [],
-      text: `Hi ${name.split(' ')[0]},\n\nYour ${round} interview for ${title} with ${i.interviewer} is booked:\n${when}\n\n${joinLine}\n\nThe job description is attached for your reference.\n\nWarm regards,\n${SIGNATURE}` }));
+    const m = renderMail('booked', i.round, vars);
+    // An .ics file goes with the email so the interview can be added to any calendar in one click.
+    const ics = interviewIcs({ uid: i.id, title: `Interview: ${title}`, start: slot, minutes: SLOT_MIN, location: joinUrl || '', description: `${round} interview for ${title} with ${i.interviewer}.${joinUrl ? `\nJoin on Microsoft Teams: ${joinUrl}` : ''}` });
+    const attachments = [{ name: 'interview.ics', buffer: Buffer.from(ics), contentType: 'text/calendar' }, ...(jd ? [{ name: jd.name, buffer: jd.buffer, contentType: 'application/pdf' }] : [])];
+    mails.push(sendMail({ to: i.application.candidate.email, subject: m.subject, text: m.text, attachments }));
   }
   if (email) {
-    mails.push(sendMail({ to: email, subject: `Interview booked · ${name} · ${title}`,
-      text: `Hi ${i.interviewer.split(' ')[0]},\n\n${name} chose a time for the ${round} interview for ${title}:\n${when}\n\n${joinLine}\n\nIt is on your calendar.\n\nThe hiring team` }));
+    const m = renderMail('interviewer_booked', i.round, vars);
+    mails.push(sendMail({ to: email, subject: m.subject, text: m.text }));
   }
   const sent = await Promise.all(mails);
   const mailNote = sent.find((r) => !r.sent)?.reason || '';
@@ -331,7 +342,8 @@ export function decisionSource(user, aiDecision, recommendation) {
 }
 
 /** "Move ahead" always goes for approval. "Do not move ahead" is final at once, unless the AI was involved. */
-export const needsApproval = (aiDecision, recommendation) => !!aiDecision || recommendation === 'advance';
+/** The second interview's decision is final at once. After the first, the AI's answers and any "move ahead" wait for approval. */
+export const needsApproval = (aiDecision, recommendation, round = 1) => round === 1 && (!!aiDecision || recommendation === 'advance');
 
 export async function submitScorecard(user, interviewId, scorecard, file) {
   await assertNotPaused();
@@ -345,7 +357,7 @@ export async function submitScorecard(user, interviewId, scorecard, file) {
   if (!file && !ai?.transcript) throw new AppError(400, 'transcript_required', 'Attach the call write-up file. It is needed to review the feedback.');
   const transcript = file ? await storeTranscript(sb, a, interviewId, file) : ai.transcript;
   const by = decisionSource(user, ai, scorecard.recommendation);
-  const approval = needsApproval(ai, scorecard.recommendation);
+  const approval = needsApproval(ai, scorecard.recommendation, interview.round);
   const now = new Date().toISOString();
   const full = { ...scorecard, transcript, transcriptFilename: transcript.filename };
   unwrap(await sb.from('interviews').update({
@@ -366,6 +378,9 @@ export async function submitScorecard(user, interviewId, scorecard, file) {
       type: 'interview_decision', role_id: a.role_id, application_id: a.id, interview_id: interviewId,
       summary: `${a.candidate.full_name}: ${verdict} after the ${ROUND[interview.round]} interview (decided by ${by === 'ai' ? 'AI' : by === 'human' ? 'a person, after the AI' : 'the interviewer'}).`,
     }));
+  } else if (scorecard.recommendation === 'advance') {
+    // Second interview: no approval step. The candidate goes straight to the offer stage.
+    if (a.state === 'round2_scheduled') await moveApplication(user, a.id, 'handed_to_humans', `Moved ahead after the second interview (${who})`);
   } else {
     await declineApplication(user, a.id, 'The interviewer decided not to move ahead');
   }

@@ -5,13 +5,23 @@ import { AppError, notFound, unwrap } from '../../lib/errors.js';
 import { planShortlist, isScored } from '../../domain/shortlist.js';
 import { criteriaHash, parseMustHaves, screenResume } from '../../agents/screener/index.js';
 import { eligibilityCriteria } from '../../agents/screener/criteria.js';
+import { screenAnswers } from '../../agents/screener/answers.js';
 import { resumeText } from '../../utils/resumeContact.js';
 import { requestShortlistApproval } from '../approvals/shortlistApproval.js';
 import { logEvent } from '../audit/audit.service.js';
 
 const AGENT = { label: 'Shortlisting agent' };
-const COLS = 'id, role_id, state, manual, on_hold, applied_at, resume_path, resume_filename, resume_text, screening, shortlist_rank, candidate:candidates(full_name)';
+const COLS = 'id, role_id, state, manual, on_hold, applied_at, resume_path, resume_filename, resume_text, screening, answers, shortlist_rank, candidate:candidates(full_name)';
 const SCORE_AT_ONCE = 3;
+const ANSWERS_CHECK = 'Application answers';
+
+/** Fold the check of the applicant's answers into the screening: answers that are wrong or off topic make the person not eligible. */
+export function withAnswerCheck(screening, result) {
+  const checks = (screening.checks || []).filter((c) => c.requirement !== ANSWERS_CHECK && !String(c.requirement).startsWith(`${ANSWERS_CHECK}:`));
+  const resumeOk = checks.every((c) => c.met);
+  if (!result.ok) checks.push({ requirement: `${ANSWERS_CHECK}: ${result.issues.map((i) => `"${i.prompt}" - ${i.problem}`).join('; ')}`.slice(0, 500), met: false, evidence: '' });
+  return { ...screening, checks, eligible: resumeOk && result.ok, answers: { ok: result.ok, issues: result.issues }, answers_checked: true };
+}
 
 /** One run per role at a time. A run that is asked for while another is going runs once more right after it. */
 const running = new Map(); // roleId -> { again: boolean, done: Promise }
@@ -29,19 +39,27 @@ async function textOf(app) {
 
 /** Score the people who have not been scored against the current must-haves. Returns how many could not be read or scored. */
 async function scorePending(apps, mustHaves, hash, deps) {
-  const todo = apps.filter((a) => !a.manual && !a.on_hold && ['applied', 'shortlisted', 'screened_out'].includes(a.state) && a.screening?.criteria_hash !== hash);
+  const todo = apps.filter((a) => !a.manual && !a.on_hold && ['applied', 'shortlisted', 'screened_out'].includes(a.state)
+    && (a.screening?.criteria_hash !== hash || (a.answers?.length && !a.screening?.answers_checked && a.screening?.status !== 'unreadable')));
   let failed = 0;
   let next = 0;
   async function worker() {
     while (next < todo.length) {
       const a = todo[next++];
       try {
+        // Already scored on the resume, only the answers still need a look.
+        if (a.screening?.criteria_hash === hash && typeof a.screening.eligible === 'boolean') {
+          a.screening = withAnswerCheck(a.screening, await screenAnswers(a.answers, deps));
+          unwrap(await supabase().from('applications').update({ screening: a.screening }).eq('id', a.id));
+          continue;
+        }
         const text = await textOf(a);
         if (text.length < 50) { // unreadable: leave the person where they are for a human to read
           a.screening = { status: 'unreadable', criteria_hash: hash, scored_at: new Date().toISOString() };
           failed++;
         } else {
           a.screening = { ...(await screenResume({ resumeText: text, mustHaves }, deps)), criteria_hash: hash, scored_at: new Date().toISOString() };
+          if (a.answers?.length) a.screening = withAnswerCheck(a.screening, await screenAnswers(a.answers, deps));
         }
         unwrap(await supabase().from('applications').update({ screening: a.screening }).eq('id', a.id));
       } catch (err) {
