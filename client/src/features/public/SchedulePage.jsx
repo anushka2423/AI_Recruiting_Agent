@@ -16,7 +16,7 @@ export function SchedulePage() {
       <div className="card" style={{ maxWidth: 520, width: '100%' }}>
         {q.isLoading && <Working>Opening your link…</Working>}
         {q.isError && <><h2>This link is not available</h2><p className="sub">It may be wrong or out of date. Reply to the email you received and we will help.</p></>}
-        {o && o.status === 'scheduled' && <><h2>You are booked</h2><p className="sub">{o.roleTitle} · {o.round === 1 ? 'first' : 'second'} interview with {o.interviewer}</p><p style={{ fontSize: 18, fontWeight: 600 }}>{fullSlot(o.scheduledAt)}</p>{o.videoLink && <p><a className="link" href={o.videoLink} target="_blank" rel="noreferrer">Join on Google Meet</a></p>}<p className="note">A calendar invite will follow from the hiring team. Need to change it? Reply to the email you received.</p></>}
+        {o && o.status === 'scheduled' && <><h2>You are booked</h2><p className="sub">{o.roleTitle} · {o.round === 1 ? 'first' : 'second'} interview with {o.interviewer}</p><p style={{ fontSize: 18, fontWeight: 600 }}>{fullSlot(o.scheduledAt)}</p>{o.videoLink && <p><a className="link" href={o.videoLink} target="_blank" rel="noreferrer">Join interview</a></p>}<p className="note">You have got this. Take a deep breath, be yourself, and show us what you can do. We are rooting for you!</p></>}
         {o && o.status === 'awaiting_candidate' && (
           <>
             <h2>Choose a time, {o.candidateName.split(' ')[0]}</h2>

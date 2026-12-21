@@ -88,9 +88,10 @@ export async function createTeamsEvent(email, { subject, start, end, body }) {
 }
 
 /** Sends a plain-text email as `sender` through Graph (needs Mail.Send). */
-export async function graphMail(sender, { to, subject, text }) {
+export async function graphMail(sender, { to, subject, text, attachments = [] }) {
   await graph(`/users/${encodeURIComponent(sender)}/sendMail`, {
     method: 'POST',
-    body: { message: { subject, body: { contentType: 'text', content: text }, toRecipients: [{ emailAddress: { address: to } }] }, saveToSentItems: true },
+    body: { message: { subject, body: { contentType: 'text', content: text }, toRecipients: [{ emailAddress: { address: to } }],
+      ...(attachments.length ? { attachments: attachments.map((a) => ({ '@odata.type': '#microsoft.graph.fileAttachment', name: a.name, contentType: a.contentType || 'application/pdf', contentBytes: a.buffer.toString('base64') })) } : {}) }, saveToSentItems: true },
   });
 }

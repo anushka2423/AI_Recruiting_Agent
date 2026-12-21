@@ -5,6 +5,7 @@ import { supabase } from '../../lib/supabase.js';
 import { safeFilename } from '../../utils/names.js';
 import { documentText } from '../../utils/documentText.js';
 import { sendMail } from '../../lib/mailer.js';
+import { jdPdf } from '../../utils/jdPdf.js';
 import { AppError, notFound, unwrap } from '../../lib/errors.js';
 import { proposeSlots, overlaps, slotText, SLOT_MIN } from '../../domain/slots.js';
 import { busyTimes, createTeamsEvent } from '../../lib/calendar.js';
@@ -23,6 +24,7 @@ const ROUND = { 1: 'first', 2: 'second' };
 const TZ = Number(process.env.INTERVIEW_TZ_OFFSET_MIN ?? 330); // minutes ahead of UTC; default India
 
 const siteUrl = () => env.CLIENT_ORIGIN.split(',')[0].replace(/\/$/, '');
+const SIGNATURE = 'Lead - People Strategy & Operations\nPARAS SHARMA';
 export const slotLink = (token) => `${siteUrl()}/schedule/${token}`;
 
 const getInterview = async (id) => {
@@ -138,7 +140,7 @@ export async function respondToRequest(user, interviewId, { approve, slots }) {
   const first = a.candidate.full_name.split(' ')[0];
   const draft = {
     subject: `Choose a time for your ${ROUND[interview.round]} interview · ${a.role.title}`,
-    body: `Hi ${first},\n\nThank you for applying for ${a.role.title}. We would like to invite you to a ${ROUND[interview.round]} interview with ${interview.interviewer}, on Microsoft Teams. The meeting link is emailed to you as soon as you choose a time\n\nPlease choose a time that suits you:\n${link}\n\nThe link shows ${chosen.length} time${chosen.length > 1 ? 's' : ''}. If none work, reply to this email and we will find another.\n\nWarm regards,\nThe hiring team`,
+    body: `Hi ${first},\n\nThank you for applying for ${a.role.title}. We would like to invite you to a ${ROUND[interview.round]} interview with ${interview.interviewer}, on Microsoft Teams. The meeting link is emailed to you as soon as you choose a time\n\nPlease choose a time that suits you:\n${link}\n\nThe link shows ${chosen.length} time${chosen.length > 1 ? 's' : ''}. If none work, reply to this email and we will find another.\n\nWarm regards,\n${SIGNATURE}`,
   };
   const message = unwrap(await sb.from('messages').insert({ application_id: a.id, kind: 'interview_slots', ...draft, status: 'approved', approved_at: new Date().toISOString() }).select().single());
   let emailed = false;
@@ -159,7 +161,7 @@ export async function respondToRequest(user, interviewId, { approve, slots }) {
 // ---------- 3. the candidate picks one (open page, secret link) ----------
 
 async function byToken(token) {
-  const i = unwrap(await supabase().from('interviews').select('*, application:applications(id, role_id, candidate:candidates(full_name, email), role:roles(title))').eq('slot_token', token).maybeSingle());
+  const i = unwrap(await supabase().from('interviews').select('*, application:applications(id, role_id, candidate:candidates(full_name, email), role:roles(title, team, level))').eq('slot_token', token).maybeSingle());
   if (!i) throw notFound('Interview link');
   return i;
 }
@@ -209,10 +211,16 @@ export async function chooseSlot(token, slot) {
   // The meeting link goes to both people.
   const when = slotText(slot, TZ);
   const joinLine = joinUrl ? `Join on Microsoft Teams:\n${joinUrl}` : 'The Microsoft Teams link could not be created yet. The hiring team will send it to you.';
+  // The approved job description goes to the candidate as a PDF. A failure here never blocks the booking.
+  let jd = null;
+  try {
+    const [v] = unwrap(await sb.from('jd_versions').select('body').eq('role_id', i.application.role_id).eq('status', 'approved').order('version', { ascending: false }).limit(1));
+    if (v?.body) jd = await jdPdf(i.application.role, v.body);
+  } catch (err) { console.warn(`Could not build the job description PDF: ${err.message}`); }
   const mails = [];
   if (i.application.candidate.email) {
-    mails.push(sendMail({ to: i.application.candidate.email, subject: `Your ${round} interview is booked · ${title}`,
-      text: `Hi ${name.split(' ')[0]},\n\nYour ${round} interview for ${title} with ${i.interviewer} is booked:\n${when}\n\n${joinLine}\n\nIf anything changes, reply to this email.\n\nWarm regards,\nThe hiring team` }));
+    mails.push(sendMail({ to: i.application.candidate.email, subject: `Your ${round} interview is booked · ${title}`, attachments: jd ? [{ name: jd.name, buffer: jd.buffer, contentType: 'application/pdf' }] : [],
+      text: `Hi ${name.split(' ')[0]},\n\nYour ${round} interview for ${title} with ${i.interviewer} is booked:\n${when}\n\n${joinLine}\n\nThe job description is attached for your reference.\n\nWarm regards,\n${SIGNATURE}` }));
   }
   if (email) {
     mails.push(sendMail({ to: email, subject: `Interview booked · ${name} · ${title}`,
